@@ -88,7 +88,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/config` | Validasi environment variable |
 | `src/db` | Klien Drizzle dan skema tabel |
 | `drizzle` | Migrasi SQL hasil `pnpm db:generate` |
-| `src/http` | Kelas galat dan skema respons galat |
+| `src/http` | Kelas galat dan skema respons galat, pemeriksaan bersama untuk route (`guards.ts`: akun belum diatur, galat 401/403/503), kunci rate limit dan galat 429 dengan `retry-after` (`rate-limit.ts`), dan header `no-store` (`reply.ts`) |
 | `src/domain` | Aturan bisnis tanpa HTTP, mis. aturan status lokasi |
 | `src/places` | Skema Zod dan query baca lokasi |
 | `src/reports` | Query dan skema laporan: Laporan saya, cek kecamatan dan lokasi mirip |
