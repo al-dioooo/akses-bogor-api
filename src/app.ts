@@ -2,6 +2,7 @@ import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
 import { setupDatabase } from "./bootstrap/database.js";
 import { setupErrorHandler } from "./bootstrap/error-handler.js";
+import { setupHintRoutes } from "./bootstrap/hint-routes.js";
 import { setupPlugins } from "./bootstrap/plugins.js";
 import { createServer } from "./bootstrap/server.js";
 import type { Env } from "./config/env.js";
@@ -14,8 +15,6 @@ import { wayFlagsFile } from "./map/accessible-ways.js";
 import { mapboxWalking } from "./map/directions.js";
 import { valhallaRouter } from "./map/valhalla.js";
 import { mapboxSearch } from "./map/search.js";
-import { googleHints } from "./hints/google.js";
-import { mapboxHints } from "./hints/mapbox.js";
 import { mapTokenSource } from "./map/token.js";
 import { schedulePhotoCleanup } from "./photos/cleanup.js";
 import { scheduleVerificationJobs } from "./verification/jobs.js";
@@ -30,7 +29,6 @@ import { healthRoutes } from "./routes/health.js";
 import { mapRoutes } from "./routes/map.js";
 import { meRoutes } from "./routes/me.js";
 import { placeRoutes } from "./routes/places.js";
-import { hintRoutes } from "./routes/hints.js";
 import { reportRoutes } from "./routes/reports.js";
 import { verifierRoutes } from "./routes/verifier.js";
 
@@ -61,14 +59,7 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
     mapToken: secretToken && username ? mapTokenSource({ secretToken, username, now, fetch: deps.fetch }) : undefined,
     search: secretToken ? mapboxSearch({ token: secretToken, now, fetch: deps.fetch }) : undefined,
   });
-  // Petunjuk aksesibilitas langsung dari penyedia (ADR-0052): mati bawaan, Google hanya dengan kuncinya sendiri.
-  const hintProviders = env.PROVIDER_HINTS_ENABLED
-    ? [
-        ...(secretToken ? [mapboxHints({ token: secretToken, now, fetch: deps.fetch, perDay: env.PROVIDER_HINTS_MAPBOX_PER_DAY })] : []),
-        ...(env.GOOGLE_MAPS_API_KEY ? [googleHints({ apiKey: env.GOOGLE_MAPS_API_KEY, now, fetch: deps.fetch, perDay: env.PROVIDER_HINTS_GOOGLE_PER_DAY })] : []),
-      ]
-    : [];
-  await app.register(hintRoutes, { providers: hintProviders, stored: env.PROVIDER_HINTS_ENABLED, now });
+  await setupHintRoutes(app, env, { now, fetch: deps.fetch });
 
   // Akun (ADR-0029) dan email (ADR-0030).
   const development = env.NODE_ENV === "development";
