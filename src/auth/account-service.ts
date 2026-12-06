@@ -8,6 +8,7 @@ import { accountDeletedEmail, type Mailer } from "../email/mailer.js";
 import { HttpError } from "../http/errors.js";
 import { needsCompletion, toUser } from "./auth-service.js";
 import { INCOMPLETE_ACCOUNT_HOURS, PRIVACY_POLICY_VERSION, SESSION_MAX_DAYS } from "./rules.js";
+import { codeIdentifier } from "./sign-in-service.js";
 
 async function updateUser(db: Db, id: string, values: Partial<typeof users.$inferInsert>, now: () => Date) {
   const [row] = await db
@@ -84,7 +85,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<{ email: st
     }
 
     await tx.delete(reports).where(and(eq(reports.reporterId, userId), ne(reports.status, "diterbitkan")));
-    await tx.delete(verifications).where(eq(verifications.identifier, `sign-in-otp-${user.email}`));
+    await tx.delete(verifications).where(eq(verifications.identifier, codeIdentifier(user.email)));
     await tx.delete(users).where(eq(users.id, userId));
     return { email: user.email };
   });
