@@ -5,7 +5,7 @@ import { agentRoutes } from "../routes/agent-route.js";
 import { assistantRoutes } from "../routes/assistant-route.js";
 import { authRoutes } from "../routes/auth-route.js";
 import { districtRoutes } from "../routes/districts-route.js";
-import { healthRoutes } from "../routes/health.js";
+import { healthRoutes } from "../routes/health-route.js";
 import { mapRoutes } from "../routes/map-route.js";
 import { accountRoutes } from "../routes/account-route.js";
 import { placeRoutes } from "../routes/places-route.js";
