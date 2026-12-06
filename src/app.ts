@@ -5,9 +5,10 @@ import swagger from "@fastify/swagger";
 import { hasZodFastifySchemaValidationErrors, jsonSchemaTransform } from "fastify-type-provider-zod";
 import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
+import { databaseSetup } from "./bootstrap/database-setup.js";
 import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
-import { createDb, type Db } from "./db/client.js";
+import type { Db } from "./db/client.js";
 import { logMailer, resendMailer, type Mailer } from "./email/mailer.js";
 import { HttpError } from "./http/errors.js";
 import { createRateLimitKey } from "./http/rate-limit.js";
@@ -40,12 +41,6 @@ import { verifierRoutes } from "./routes/verifier.js";
 // Hanya untuk pengembangan lokal tanpa BETTER_AUTH_SECRET. Production tanpa secret mematikan route akun (503).
 const DEVELOPMENT_AUTH_SECRET = "rahasia-pengembangan-lokal-aksesbogor-jangan-dipakai-di-production";
 
-declare module "fastify" {
-  interface FastifyInstance {
-    db: Db;
-  }
-}
-
 /**
  * `deps` dipakai tes: `db` (PGlite), `now` (jam tetap), `fetch` (Mapbox tiruan), `mailer` (email ditampung), dan
  * `photoStore` (penyimpanan foto tiruan). Tanpa `db`, aplikasi membuka pool ke `DATABASE_URL`.
@@ -54,17 +49,7 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
   const now = deps.now ?? (() => new Date());
   const app = serverSetup(env);
 
-  if (deps.db) {
-    app.decorate("db", deps.db);
-  } else {
-    const { db, pool } = createDb(env.DATABASE_URL, (error) =>
-      app.log.warn({ err: error }, "koneksi database terputus; dibuka ulang saat dibutuhkan"),
-    );
-    app.decorate("db", db);
-    app.addHook("onClose", async () => {
-      await pool.end();
-    });
-  }
+  databaseSetup(app, env, deps.db);
 
   await app.register(swagger, {
     openapi: {
