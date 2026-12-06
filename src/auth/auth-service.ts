@@ -33,7 +33,7 @@ export type AuthOptions = {
 };
 
 /**
- * Better Auth untuk akun AksesBogor (ADR-0029). Route bawaannya tidak dibuka; route Fastify di `routes/auth.ts`
+ * Better Auth untuk akun AksesBogor (ADR-0029). Route bawaannya tidak dibuka; `sign-in-service.ts`, dipanggil dari `routes/auth-route.ts`,
  * memanggil `auth.api.*`. Rate limiter bawaan dimatikan karena batasnya diatur `@fastify/rate-limit`.
  */
 export function createAuth({ db, secret, baseURL, googleClientId }: AuthOptions) {
