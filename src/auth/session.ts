@@ -5,7 +5,7 @@ import type { Db } from "../db/client.js";
 import { canVerify } from "../admin/roles.js";
 import { sessions } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
-import type { Auth } from "./auth.js";
+import type { Auth } from "./auth-service.js";
 import { PRIVACY_POLICY_VERSION, SESSION_MAX_DAYS } from "./rules.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

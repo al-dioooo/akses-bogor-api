@@ -2,7 +2,7 @@ import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { listTeam, revokeVerifier, setRoleByEmail } from "../admin/roles.js";
-import type { Auth } from "../auth/auth.js";
+import type { Auth } from "../auth/auth-service.js";
 import { requireAdmin } from "../auth/session.js";
 import { errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";

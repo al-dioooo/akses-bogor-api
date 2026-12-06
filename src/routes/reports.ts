@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import type { Auth } from "../auth/auth.js";
+import type { Auth } from "../auth/auth-service.js";
 import { needsCompletion, requireSession } from "../auth/session.js";
 import { photos } from "../db/schema.js";
 import { HttpError, errorSchema } from "../http/errors.js";

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import type { Auth } from "../auth/auth.js";
+import type { Auth } from "../auth/auth-service.js";
 import { deleteAccount } from "../auth/delete-account.js";
 import { PRIVACY_POLICY_VERSION } from "../auth/rules.js";
 import { needsCompletion, requireSession, toUser, userSchema } from "../auth/session.js";

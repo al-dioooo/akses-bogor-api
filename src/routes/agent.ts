@@ -6,7 +6,7 @@ import { AgentBusyError, type AgentModel } from "../agent/model.js";
 import { AGENT_TOOLS, toolDefinitions } from "../agent/registry.js";
 import { agentAskBody, agentAskResponse, toolList } from "../agent/schemas.js";
 import type { ToolContext } from "../agent/tools.js";
-import type { Auth } from "../auth/auth.js";
+import type { Auth } from "../auth/auth-service.js";
 import { currentSession, needsCompletion, requireSession } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";

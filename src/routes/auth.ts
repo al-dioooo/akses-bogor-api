@@ -2,7 +2,7 @@ import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
-import type { Auth } from "../auth/auth.js";
+import type { Auth } from "../auth/auth-service.js";
 import { cancelCodes, codeWaitSeconds, wrongCode } from "../auth/code.js";
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
 import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";

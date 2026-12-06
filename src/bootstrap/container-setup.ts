@@ -1,4 +1,4 @@
-import { createAuth } from "../auth/auth.js";
+import { createAuth } from "../auth/auth-service.js";
 import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit } from "../agent/limits.js";
 import { agentModel } from "../agent/provider.js";
 import type { Env } from "../config/env.js";
