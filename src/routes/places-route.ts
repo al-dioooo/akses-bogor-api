@@ -1,11 +1,20 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { listCandidates } from "../contribute/facilities.js";
-import { HttpError, errorSchema } from "../http/errors.js";
-import { getPlace, listPlaces, mapPlaces, placeStats, type ReadOptions } from "../places/queries.js";
+import { errorSchema } from "../http/errors.js";
+import {
+  createCandidatesHandler,
+  createListPlacesHandler,
+  createMapPlacesHandler,
+  createPlaceDetailHandler,
+  createPlaceStatsHandler,
+  type PlaceHandlerOptions,
+} from "../places/places-handler.js";
 import { candidateMap, candidateQuery, listQuery, mapQuery, placeDetail, placeIdParams, placeList, placeMap, placeStats as placeStatsSchema } from "../places/schemas.js";
 
-export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date }> = async (app, opts) => {
-  const read = { photoBaseUrl: opts.photoBaseUrl };
+export type PlaceRouteOptions = Omit<PlaceHandlerOptions, "db">;
+
+export const placeRoutes: FastifyPluginAsyncZod<PlaceRouteOptions> = async (app, opts) => {
+  // Handler dibuat sekali, lalu dipasang ke masing-masing route (ADR-0060).
+  const handlerOptions = { ...opts, db: app.db };
 
   app.get(
     "/places",
@@ -18,7 +27,7 @@ export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date 
         response: { 200: placeList, 400: errorSchema },
       },
     },
-    async (request) => listPlaces(app.db, request.query, read),
+    createListPlacesHandler(handlerOptions),
   );
 
   app.get(
@@ -32,7 +41,7 @@ export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date 
         response: { 200: placeMap, 400: errorSchema },
       },
     },
-    async (request) => mapPlaces(app.db, request.query),
+    createMapPlacesHandler(handlerOptions),
   );
 
   app.get(
@@ -47,20 +56,7 @@ export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date 
         response: { 200: candidateMap, 400: errorSchema },
       },
     },
-    async (request, reply) => {
-      const { candidates, source } = await listCandidates(app.db, request.query);
-      reply.header("cache-control", "public, max-age=300");
-      return {
-        type: "FeatureCollection" as const,
-        features: candidates.map((c) => ({
-          type: "Feature" as const,
-          id: `${c.osm.osmType}/${c.osm.osmId}`,
-          geometry: { type: "Point" as const, coordinates: [c.location.lng, c.location.lat] as [number, number] },
-          properties: { osmType: c.osm.osmType as "node" | "way" | "relation", osmId: c.osm.osmId, name: c.name, category: c.category, district: c.district, wheelchair: c.wheelchair },
-        })),
-        source,
-      };
-    },
+    createCandidatesHandler(handlerOptions),
   );
 
   app.get(
@@ -73,7 +69,7 @@ export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date 
         response: { 200: placeStatsSchema },
       },
     },
-    async () => placeStats(app.db),
+    createPlaceStatsHandler(handlerOptions),
   );
 
   app.get(
@@ -87,10 +83,6 @@ export const placeRoutes: FastifyPluginAsyncZod<ReadOptions & { now: () => Date 
         response: { 200: placeDetail, 400: errorSchema, 404: errorSchema },
       },
     },
-    async (request) => {
-      const place = await getPlace(app.db, request.params.id, opts.now(), read);
-      if (!place) throw new HttpError(404, "lokasi_tidak_ditemukan", "Lokasi tidak ditemukan.");
-      return place;
-    },
+    createPlaceDetailHandler(handlerOptions),
   );
 };

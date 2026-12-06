@@ -1,19 +1,22 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { disabilityByDistrict } from "../contribute/disability.js";
-import { districtBoundaries, kecamatanPriority } from "../contribute/priority.js";
 import { boundariesSchema, disabilitySchema, prioritySchema } from "../contribute/schemas.js";
-import { HttpError, errorSchema } from "../http/errors.js";
-import { listDistricts } from "../places/queries.js";
+import { errorSchema } from "../http/errors.js";
+import {
+  createBoundariesHandler,
+  createDisabilityHandler,
+  createListDistrictsHandler,
+  createPriorityHandler,
+  type DistrictHandlerOptions,
+} from "../places/places-handler.js";
 import { districtList } from "../places/schemas.js";
 
-export type DistrictRouteOptions = {
-  /** `DISABILITY_DATA_ENABLED`. Mati sampai Diskominfo Kota Bogor mengizinkan pemakaian datanya (ADR-0043). */
-  disabilityData: boolean;
-};
+export type DistrictRouteOptions = Omit<DistrictHandlerOptions, "db">;
 
 const TAG = "Lokasi";
 
 export const districtRoutes: FastifyPluginAsyncZod<DistrictRouteOptions> = async (app, opts) => {
+  const handlerOptions = { ...opts, db: app.db };
+
   app.get(
     "/districts",
     {
@@ -24,7 +27,7 @@ export const districtRoutes: FastifyPluginAsyncZod<DistrictRouteOptions> = async
         response: { 200: districtList },
       },
     },
-    async () => listDistricts(app.db),
+    createListDistrictsHandler(handlerOptions),
   );
 
   app.get(
@@ -37,10 +40,7 @@ export const districtRoutes: FastifyPluginAsyncZod<DistrictRouteOptions> = async
         response: { 200: boundariesSchema },
       },
     },
-    async (_request, reply) => {
-      reply.header("cache-control", "public, max-age=86400");
-      return districtBoundaries(app.db);
-    },
+    createBoundariesHandler(handlerOptions),
   );
 
   app.get(
@@ -54,12 +54,7 @@ export const districtRoutes: FastifyPluginAsyncZod<DistrictRouteOptions> = async
         response: { 200: prioritySchema, 503: errorSchema },
       },
     },
-    async () => {
-      if (!opts.disabilityData) throw new HttpError(503, "data_disabilitas_belum_aktif", "Data prioritas kecamatan belum dibuka.");
-      const priority = await kecamatanPriority(app.db);
-      if (!priority) throw new HttpError(503, "data_disabilitas_belum_dimuat", "Data prioritas kecamatan belum dimuat.");
-      return priority;
-    },
+    createPriorityHandler(handlerOptions),
   );
 
   app.get(
@@ -73,11 +68,6 @@ export const districtRoutes: FastifyPluginAsyncZod<DistrictRouteOptions> = async
         response: { 200: disabilitySchema, 503: errorSchema },
       },
     },
-    async () => {
-      if (!opts.disabilityData) throw new HttpError(503, "data_disabilitas_belum_aktif", "Data disabilitas belum dibuka.");
-      const data = await disabilityByDistrict(app.db);
-      if (!data) throw new HttpError(503, "data_disabilitas_belum_dimuat", "Data disabilitas belum dimuat.");
-      return data;
-    },
+    createDisabilityHandler(handlerOptions),
   );
 };
