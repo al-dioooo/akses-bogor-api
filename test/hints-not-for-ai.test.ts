@@ -12,7 +12,7 @@ import { AGENT_TOOLS } from "../src/agent/registry.js";
 const ROOT = new URL("../", import.meta.url);
 const ALLOWED_IMPORTERS = new Set([
   "src/bootstrap/hint-routes-setup.ts",
-  "src/routes/hints.ts",
+  "src/routes/hints-route.ts",
   "scripts/petunjuk/google-maps-ambil.ts",
   "scripts/petunjuk/google-maps-impor.ts",
   // Verifikasi Street View (ADR-0057) membaca dan menyembunyikan salinan tersimpan.
