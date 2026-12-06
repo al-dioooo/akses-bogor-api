@@ -2,8 +2,8 @@ import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { listTeam, revokeVerifier, setRoleByEmail } from "../admin/roles.js";
-import type { Auth } from "../auth/auth.js";
-import { requireAdmin } from "../auth/session.js";
+import type { Auth } from "../auth/auth-service.js";
+import { requireAdmin } from "../auth/auth-service.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 
 export type AdminRouteOptions = { auth?: Auth; now: () => Date };

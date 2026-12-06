@@ -15,8 +15,8 @@ import {
   reasonBody,
   saveResult,
 } from "../admin/schemas.js";
-import type { Auth } from "../auth/auth.js";
-import { requireAdmin } from "../auth/session.js";
+import type { Auth } from "../auth/auth-service.js";
+import { requireAdmin } from "../auth/auth-service.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { placeIdParams } from "../places/schemas.js";

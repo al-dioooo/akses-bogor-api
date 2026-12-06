@@ -7,8 +7,8 @@ import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit, type DailyLimit } from "../a
 import { AgentBusyError, type AgentModel } from "../agent/model.js";
 import { AGENT_TOOLS, toolDefinitions } from "../agent/registry.js";
 import type { ToolContext } from "../agent/tools.js";
-import type { Auth } from "../auth/auth.js";
-import { currentSession, needsCompletion, requireSession } from "../auth/session.js";
+import type { Auth } from "../auth/auth-service.js";
+import { currentSession, needsCompletion, requireSession } from "../auth/auth-service.js";
 import { osmFeatureKind } from "../db/schema.js";
 import { prioritySchema } from "./districts.js";
 import { HttpError, errorSchema } from "../http/errors.js";

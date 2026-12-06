@@ -1,7 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Auth } from "../auth/auth.js";
-import { requireVerifier } from "../auth/session.js";
+import type { Auth } from "../auth/auth-service.js";
+import { requireVerifier } from "../auth/auth-service.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { blurPhoto } from "../photos/blur.js";
 import type { PhotoStore } from "../photos/storage.js";
