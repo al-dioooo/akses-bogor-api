@@ -13,6 +13,7 @@ import { osmFeatureKind } from "../db/schema.js";
 import { prioritySchema } from "./districts.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 import { accessibleRoute, type AccessibleRouteContext } from "../map/accessible-route.js";
 import type { WayFlagsSource } from "../map/accessible-ways.js";
 import type { WalkingRouter } from "../map/directions.js";
@@ -195,7 +196,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         throw new HttpError(429, "agen_terlalu_sering", "Batas pemakaian agen rute untuk akun Anda tercapai. Coba lagi nanti.");
       }
     }
-    reply.header("cache-control", "no-store");
+    noStore(reply);
   };
 
   /** Akun yang boleh memakai agen rute, lalu batas per akun. */

@@ -4,6 +4,7 @@ import type { Auth } from "../auth/auth.js";
 import { requireVerifier } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth, guardedErrors } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 import { blurPhoto } from "../photos/blur.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { rejectReport, requestClarification } from "../verification/decide.js";
@@ -55,7 +56,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
     },
     async (request, reply) => {
       const user = await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listQueue(app.db, user.id, request.query.status);
     },
   );
@@ -74,7 +75,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
     },
     async (request, reply) => {
       const user = await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return getReview(app.db, user.id, request.params.id, { photoBaseUrl: opts.photoBaseUrl });
     },
   );
@@ -204,7 +205,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
     },
     async (request, reply) => {
       await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listRecheck(app.db, opts.now());
     },
   );

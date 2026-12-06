@@ -6,6 +6,7 @@ import type { Auth } from "../auth/auth.js";
 import { requireAdmin } from "../auth/session.js";
 import { errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 
 export type AdminRouteOptions = { auth?: Auth; now: () => Date };
 
@@ -36,7 +37,7 @@ export const adminRoutes: FastifyPluginAsyncZod<AdminRouteOptions> = async (app,
     },
     async (request, reply) => {
       await admin(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return { items: (await listTeam(app.db)) as z.infer<typeof member>[] };
     },
   );

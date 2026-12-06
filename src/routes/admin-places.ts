@@ -19,6 +19,7 @@ import type { Auth } from "../auth/auth.js";
 import { requireAdmin } from "../auth/session.js";
 import { errorSchema } from "../http/errors.js";
 import { configuredAuth, guardedErrors } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { placeIdParams } from "../places/schemas.js";
 
@@ -46,7 +47,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
     },
     async (request, reply) => {
       await admin(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listAdminPlaces(app.db, request.query);
     },
   );
@@ -64,7 +65,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
     },
     async (request, reply) => {
       await admin(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return getAdminPlace(app.db, request.params.id, { photoBaseUrl: opts.photoBaseUrl });
     },
   );
@@ -82,7 +83,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
     },
     async (request, reply) => {
       await admin(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return placeHistory(app.db, request.params.id);
     },
   );
@@ -100,7 +101,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
     },
     async (request, reply) => {
       await admin(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listCandidates(app.db, request.query);
     },
   );

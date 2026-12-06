@@ -11,6 +11,7 @@ import type { ToolContext } from "../agent/tools.js";
 import type { Auth } from "../auth/auth.js";
 import { currentSession, needsCompletion } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { noStore } from "../http/reply.js";
 import { prioritySchema } from "./districts.js";
 
 const TAG = "Asisten rute publik";
@@ -131,7 +132,7 @@ export const assistantRoutes: FastifyPluginAsyncZod<AssistantRouteOptions> = asy
         reply.header("retry-after", Math.ceil(hour.ttl / 1000));
         throw new HttpError(429, "agen_terlalu_sering", "Terlalu banyak permintaan ke asisten. Coba lagi nanti.");
       }
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       if (!opts.model) throw busy();
 
       const quota = account ? opts.accountQuestions : visitorQuestions;

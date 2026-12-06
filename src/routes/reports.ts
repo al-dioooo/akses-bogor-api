@@ -8,6 +8,7 @@ import { needsCompletion, requireSession } from "../auth/session.js";
 import { photos } from "../db/schema.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 import { MAX_PHOTO_BYTES, photoTooLarge, processPhoto } from "../photos/process.js";
 import { reportPhotoKey, type PhotoStore } from "../photos/storage.js";
 import { nearbyPlaces, requireDistrict } from "../reports/location.js";
@@ -72,7 +73,7 @@ export const reportRoutes: FastifyPluginAsyncZod<ReportRouteOptions> = async (ap
     async (request, reply) => {
       const { location, name, placeId } = request.body;
       const district = await requireDistrict(app.db, location);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return { district, nearby: await nearbyPlaces(app.db, location, name, placeId) };
     },
   );
