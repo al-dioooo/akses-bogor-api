@@ -1,12 +1,11 @@
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { isAPIError } from "better-auth/api";
 import { z } from "zod";
-import { type Auth, currentSession } from "../auth/auth-service.js";
-import { authError, cancelCodes, codeWaitSeconds, googleEmailVerified, signedInResponse, unverifiedGoogleEmail, wrongCode } from "../auth/sign-in-service.js";
+import type { Auth } from "../auth/auth-service.js";
+import { codeWaitSeconds, sendLoginCode, signInWithCode, signInWithGoogle, signOut } from "../auth/sign-in-service.js";
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
 import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";
-import { codeEmail, type Mailer } from "../email/mailer.js";
+import type { Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
 import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
@@ -73,16 +72,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
         codeWaitSeconds,
       );
 
-      // Kode lama untuk email ini dibatalkan; Better Auth menyimpan kode baru sebagai HMAC dan mengembalikan kodenya.
-      const address = request.body.email;
-      await cancelCodes(app.db, address);
-      const code = await auth.api.createVerificationOTP({ body: { email: address, type: "sign-in" } });
-      try {
-        await mailer(codeEmail(address, code));
-      } catch (error) {
-        request.log.warn({ err: error }, "email kode gagal dikirim");
-        throw new HttpError(502, "email_gagal_dikirim", "Kode belum bisa dikirim. Coba lagi sebentar lagi.");
-      }
+      await sendLoginCode({ db: app.db, auth, mailer, email: request.body.email, log: request.log });
       return { resendAfterSeconds: CODE_RESEND_SECONDS, expiresInSeconds: CODE_TTL_MINUTES * 60 };
     },
   );
@@ -100,14 +90,8 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       },
     },
     async (request) => {
-      const auth = ready();
-      const { email: address, code } = request.body;
-      try {
-        return await signedInResponse(await auth.api.signInEmailOTP({ body: { email: address, otp: code }, returnHeaders: true }), opts.now());
-      } catch (error) {
-        if (isAPIError(error) && error.body?.code === "INVALID_OTP") throw await wrongCode(app.db, address);
-        throw authError(error);
-      }
+      const { email, code } = request.body;
+      return signInWithCode({ db: app.db, auth: ready(), email, code, now: opts.now() });
     },
   );
 
@@ -125,17 +109,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       },
     },
     async (request) => {
-      const auth = ready();
-      if (!opts.googleEnabled) throw new HttpError(503, "google_belum_diatur", "Masuk dengan Google belum diatur. Masuk dengan kode email.");
-      if (!googleEmailVerified(request.body.idToken)) throw unverifiedGoogleEmail();
-      try {
-        return await signedInResponse(
-          await auth.api.signInSocial({ body: { provider: "google", idToken: { token: request.body.idToken } }, returnHeaders: true }),
-          opts.now(),
-        );
-      } catch (error) {
-        throw authError(error);
-      }
+      return signInWithGoogle({ auth: ready(), googleEnabled: opts.googleEnabled, idToken: request.body.idToken, now: opts.now() });
     },
   );
 
@@ -150,10 +124,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       },
     },
     async (request, reply) => {
-      const auth = ready();
-      if (await currentSession(auth, app.db, request, opts.now)) {
-        await auth.api.signOut({ headers: new Headers({ authorization: request.headers.authorization! }) });
-      }
+      await signOut(ready(), app.db, request, opts.now);
       return reply.code(204).send(null);
     },
   );

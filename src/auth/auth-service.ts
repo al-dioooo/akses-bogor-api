@@ -115,7 +115,7 @@ export function createAuth({ db, secret, baseURL, googleClientId }: AuthOptions)
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Sumber header sesi; `FastifyRequest` memenuhinya, jadi route cukup mengoper `request`. */
-type HeaderSource = { headers: IncomingHttpHeaders };
+export type HeaderSource = { headers: IncomingHttpHeaders };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

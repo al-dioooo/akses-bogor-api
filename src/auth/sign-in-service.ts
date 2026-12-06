@@ -3,9 +3,10 @@
 import { isAPIError } from "better-auth/api";
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { codeEmail, type Mailer } from "../email/mailer.js";
 import { verifications } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
-import { sessionDeadline, toUser } from "./auth-service.js";
+import { currentSession, sessionDeadline, toUser, type Auth, type HeaderSource } from "./auth-service.js";
 import { CODE_ATTEMPTS, CODE_TTL_MINUTES } from "./rules.js";
 
 // Kode masuk lewat email (ADR-0014, ADR-0029): jeda sebelum kode baru, pembatalan kode lama, dan galat kode yang salah
@@ -85,4 +86,50 @@ export async function signedInResponse(result: { headers: Headers; response: obj
   const token = result.headers.get("set-auth-token");
   if (!token || !("user" in result.response)) throw new Error("Better Auth tidak mengembalikan sesi");
   return { token, expiresAt: sessionDeadline(now).toISOString(), user: toUser(result.response.user as Parameters<typeof toUser>[0]) };
+}
+
+/**
+ * Membatalkan kode lama untuk email ini, membuat kode baru, lalu mengirimkannya. Better Auth menyimpan kode baru sebagai
+ * HMAC dan mengembalikan kodenya. Batas per email diperiksa handler sebelum fungsi ini dipanggil.
+ */
+export async function sendLoginCode(input: { db: Db; auth: Auth; mailer: Mailer; email: string; log: { warn: (obj: object, msg: string) => void } }) {
+  const { db, auth, mailer, email, log } = input;
+  await cancelCodes(db, email);
+  const code = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+  try {
+    await mailer(codeEmail(email, code));
+  } catch (error) {
+    log.warn({ err: error }, "email kode gagal dikirim");
+    throw new HttpError(502, "email_gagal_dikirim", "Kode belum bisa dikirim. Coba lagi sebentar lagi.");
+  }
+}
+
+/** Masuk dengan kode email. Kode salah dihitung dari baris kode supaya sisa percobaan bisa disebut. */
+export async function signInWithCode(input: { db: Db; auth: Auth; email: string; code: string; now: Date }) {
+  const { db, auth, email, code, now } = input;
+  try {
+    return await signedInResponse(await auth.api.signInEmailOTP({ body: { email, otp: code }, returnHeaders: true }), now);
+  } catch (error) {
+    if (isAPIError(error) && error.body?.code === "INVALID_OTP") throw await wrongCode(db, email);
+    throw authError(error);
+  }
+}
+
+/** Masuk dengan ID token Google. Hanya email yang terverifikasi di Google yang diterima (ADR-0029). */
+export async function signInWithGoogle(input: { auth: Auth; googleEnabled: boolean; idToken: string; now: Date }) {
+  const { auth, googleEnabled, idToken, now } = input;
+  if (!googleEnabled) throw new HttpError(503, "google_belum_diatur", "Masuk dengan Google belum diatur. Masuk dengan kode email.");
+  if (!googleEmailVerified(idToken)) throw unverifiedGoogleEmail();
+  try {
+    return await signedInResponse(await auth.api.signInSocial({ body: { provider: "google", idToken: { token: idToken } }, returnHeaders: true }), now);
+  } catch (error) {
+    throw authError(error);
+  }
+}
+
+/** Mencabut sesi dari header Authorization. Tidak melakukan apa-apa bila sesinya sudah tidak berlaku. */
+export async function signOut(auth: Auth, db: Db, request: HeaderSource, now: () => Date) {
+  if (await currentSession(auth, db, request, now)) {
+    await auth.api.signOut({ headers: new Headers({ authorization: request.headers.authorization! }) });
+  }
 }
