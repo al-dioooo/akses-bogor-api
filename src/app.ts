@@ -2,8 +2,8 @@ import { scheduleCleanup } from "./auth/cleanup.js";
 import { containerSetup } from "./bootstrap/container-setup.js";
 import { databaseSetup } from "./bootstrap/database-setup.js";
 import { errorHandlerSetup } from "./bootstrap/error-handler-setup.js";
-import { hintRoutesSetup } from "./bootstrap/hint-routes-setup.js";
 import { appPluginSetup } from "./bootstrap/app-plugin-setup.js";
+import { routesSetup } from "./bootstrap/routes-setup.js";
 import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db/client.js";
@@ -11,18 +11,6 @@ import type { Mailer } from "./email/mailer.js";
 import type { PhotoStore } from "./photos/storage.js";
 import { schedulePhotoCleanup } from "./photos/cleanup.js";
 import { scheduleVerificationJobs } from "./verification/jobs.js";
-import { adminRoutes } from "./routes/admin.js";
-import { adminPlaceRoutes } from "./routes/admin-places.js";
-import { agentRoutes } from "./routes/agent.js";
-import { assistantRoutes } from "./routes/assistant.js";
-import { authRoutes } from "./routes/auth.js";
-import { districtRoutes } from "./routes/districts.js";
-import { healthRoutes } from "./routes/health.js";
-import { mapRoutes } from "./routes/map.js";
-import { meRoutes } from "./routes/me.js";
-import { placeRoutes } from "./routes/places.js";
-import { reportRoutes } from "./routes/reports.js";
-import { verifierRoutes } from "./routes/verifier.js";
 
 /**
  * `deps` dipakai tes: `db` (PGlite), `now` (jam tetap), `fetch` (Mapbox tiruan), `mailer` (email ditampung), dan
@@ -38,44 +26,8 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
 
   errorHandlerSetup(app);
 
-  const { now } = c;
-  app.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
-  await app.register(healthRoutes);
-  await app.register(districtRoutes, { disabilityData: env.DISABILITY_DATA_ENABLED });
-  await app.register(placeRoutes, { photoBaseUrl: env.PHOTO_PUBLIC_URL, now });
-  await app.register(mapRoutes, { mapToken: c.mapToken, search: c.search });
-  await hintRoutesSetup(app, env, { now, fetch: deps.fetch });
-
-  const { auth, mailer, photoStore, reportEmail } = c;
-  await app.register(authRoutes, { auth, mailer, googleEnabled: Boolean(env.GOOGLE_CLIENT_ID), now });
-  await app.register(meRoutes, { auth, mailer, now });
-  await app.register(adminRoutes, { auth, now });
-  await app.register(reportRoutes, { auth, store: photoStore, now });
-  await app.register(adminPlaceRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, now });
-  await app.register(verifierRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, email: reportEmail, now });
-  await app.register(agentRoutes, {
-    auth,
-    enabled: env.ROUTE_AGENT_ENABLED,
-    disabilityData: env.DISABILITY_DATA_ENABLED,
-    walking: c.walking,
-    accessible: c.accessible,
-    model: c.agentModel,
-    assistantEnabled: env.ROUTE_ASSISTANT_ENABLED,
-    visitorKey: c.visitorKey,
-    accountQuestions: c.accountQuestions,
-    now,
-  });
-  await app.register(assistantRoutes, {
-    auth,
-    enabled: env.ROUTE_ASSISTANT_ENABLED,
-    contributorEnabled: env.ROUTE_AGENT_ENABLED,
-    disabilityData: env.DISABILITY_DATA_ENABLED,
-    model: c.assistantModel,
-    questionsPerDay: env.ROUTE_ASSISTANT_QUESTIONS_PER_DAY,
-    accountQuestions: c.accountQuestions,
-    visitorKey: c.visitorKey,
-    now,
-  });
+  await routesSetup(app, env, c);
+  const { now, auth, photoStore, reportEmail } = c;
   if (env.NODE_ENV !== "test") {
     const stop = schedulePhotoCleanup(app.db, photoStore, now, app.log);
     app.addHook("onClose", async () => stop());
