@@ -5,7 +5,11 @@ import { audit } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { photos, reports, type BlurRegion } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { blurPhoto } from "../photos/blur.js";
+import type { PhotoStore } from "../photos/storage.js";
 import { ownReport, reportHeld, reportNotFound } from "./queue.js";
+
+type Log = { warn: (obj: object, msg: string) => void };
 
 export const photoNotFound = () => new HttpError(404, "foto_tidak_ditemukan", "Foto ini tidak ditemukan atau sudah terbit.");
 export const alreadyDecided = () => new HttpError(409, "sudah_diputuskan", "Laporan ini sudah diputuskan. Muat ulang halaman untuk melihat hasilnya.");
@@ -25,6 +29,25 @@ export async function photoForReview(db: Db, viewerId: string, photoId: string) 
   if (row.reporterId === viewerId) throw ownReport();
   if (row.heldAt) throw reportHeld();
   return { storageKey: row.storageKey, blur: row.blur ?? [] };
+}
+
+/**
+ * Berkas WebP foto laporan yang belum terbit, dibaca dari penyimpanan privat untuk verifikator (ADR-0031). `kabur`
+ * memakai area kabur yang tersimpan, sama dengan hasil saat terbit (ADR-0037). Tanpa penyimpanan 503; penyimpanan yang
+ * gagal dibaca 502.
+ */
+export async function reviewPhotoFile(db: Db, store: PhotoStore | undefined, viewerId: string, photoId: string, version: "asli" | "kabur", log: Log) {
+  if (!store) throw new HttpError(503, "foto_belum_diatur", "Penyimpanan foto belum diatur di server.");
+  const photo = await photoForReview(db, viewerId, photoId);
+  let data: Uint8Array;
+  try {
+    data = await store.get(photo.storageKey);
+  } catch (error) {
+    log.warn({ err: error }, "foto laporan gagal dibaca");
+    throw new HttpError(502, "foto_gagal_dibaca", "Foto gagal dibaca dari penyimpanan. Coba lagi.");
+  }
+  if (version === "kabur" && photo.blur.length > 0) data = (await blurPhoto(data, photo.blur)).data;
+  return data;
 }
 
 export type ModerationPatch = {

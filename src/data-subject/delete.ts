@@ -4,7 +4,7 @@
 // `photo_deletions` dihapus dari R2 oleh pembersihan berkala API.
 import { eq } from "drizzle-orm";
 import { audit } from "../audit/log.js";
-import { deleteAccount } from "../auth/delete-account.js";
+import { deleteAccount } from "../auth/account-service.js";
 import type { Db } from "../db/client.js";
 import { users } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";

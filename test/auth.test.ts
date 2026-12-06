@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
-import { createAuth, type Auth } from "../src/auth/auth.js";
+import { createAuth, type Auth } from "../src/auth/auth-service.js";
 import { createTestDb } from "./helpers/db.js";
 import { googleCertsFetch, googleIdToken } from "./helpers/google.js";
 

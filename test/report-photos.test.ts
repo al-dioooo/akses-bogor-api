@@ -8,7 +8,7 @@ import { photos } from "../src/db/schema.js";
 import type { Email, Mailer } from "../src/email/mailer.js";
 import { MAX_PHOTO_BYTES } from "../src/photos/process.js";
 import type { PhotoStore } from "../src/photos/storage.js";
-import { PHOTO_UPLOADS_PER_HOUR } from "../src/routes/reports.js";
+import { PHOTO_UPLOADS_PER_HOUR } from "../src/reports/reports-handler.js";
 import { accounts } from "./helpers/accounts.js";
 import { createTestDb } from "./helpers/db.js";
 import { jpegWithGps, png } from "./helpers/photos.js";

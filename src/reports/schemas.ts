@@ -126,6 +126,16 @@ export const reportSubmission = reportFields
     if (body.publishDirectly && !body.publishReason) ctx.addIssue({ code: "custom", message: "Alasan wajib untuk terbit langsung", path: ["publishReason"] });
   });
 
+/** Jawaban `POST /reports/photos`. */
+export const uploadedPhoto = z
+  .object({
+    id: z.uuid().describe("Id foto, dikirim bersama laporan di `photos[].id`"),
+    width: z.number().int(),
+    height: z.number().int(),
+    bytes: z.number().int().describe("Ukuran WebP yang disimpan"),
+  })
+  .describe("Foto tersimpan, belum terpasang ke laporan");
+
 export const submittedReport = z
   .object({
     id: z.uuid(),
