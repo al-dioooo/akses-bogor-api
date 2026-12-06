@@ -1,6 +1,6 @@
 import type { Env } from "../config/env.js";
-import { adminRoutes } from "../routes/admin.js";
-import { adminPlaceRoutes } from "../routes/admin-places.js";
+import { adminRoutes } from "../routes/admin-route.js";
+import { adminPlaceRoutes } from "../routes/admin-places-route.js";
 import { agentRoutes } from "../routes/agent.js";
 import { assistantRoutes } from "../routes/assistant.js";
 import { authRoutes } from "../routes/auth-route.js";

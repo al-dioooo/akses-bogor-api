@@ -1,8 +1,16 @@
-import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createPlace, restorePlace, unpublishPlace, updatePlace } from "../admin/edit.js";
-import { getAdminPlace, listAdminPlaces, listCandidates, placeHistory } from "../admin/places.js";
+import {
+  createAddPlaceHandler,
+  createAdminPlaceHandler,
+  createCandidatesHandler,
+  createListAdminPlacesHandler,
+  createPlaceHistoryHandler,
+  createRestorePlaceHandler,
+  createUnpublishPlaceHandler,
+  createUpdatePlaceHandler,
+  type AdminPlaceHandlerOptions,
+} from "../admin/admin-handler.js";
 import {
   adminPlaceBody,
   adminPlaceDetail,
@@ -15,14 +23,11 @@ import {
   reasonBody,
   saveResult,
 } from "../admin/schemas.js";
-import { type Auth, requireAdmin } from "../auth/auth-service.js";
 import { errorSchema } from "../http/errors.js";
-import { configuredAuth, guardedErrors } from "../http/guards.js";
-import { noStore } from "../http/reply.js";
-import type { PhotoStore } from "../photos/storage.js";
+import { guardedErrors } from "../http/guards.js";
 import { placeIdParams } from "../places/schemas.js";
 
-export type AdminPlaceRouteOptions = { auth?: Auth; photoBaseUrl?: string; store?: PhotoStore; now: () => Date };
+export type AdminPlaceRouteOptions = Omit<AdminPlaceHandlerOptions, "db">;
 
 const TAG = "Admin";
 
@@ -31,7 +36,8 @@ const TAG = "Admin";
  * pengguna mendapat 403.
  */
 export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = async (app, opts) => {
-  const admin = (request: FastifyRequest) => requireAdmin(configuredAuth(opts.auth), app.db, request, opts.now);
+  // Handler dibuat sekali, lalu dipasang ke masing-masing route (ADR-0060).
+  const handlerOptions = { ...opts, db: app.db };
 
   app.get(
     "/admin/places",
@@ -44,11 +50,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 200: adminPlaceList, 400: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      await admin(request);
-      noStore(reply);
-      return listAdminPlaces(app.db, request.query);
-    },
+    createListAdminPlacesHandler(handlerOptions),
   );
 
   app.get(
@@ -62,11 +64,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 200: adminPlaceDetail, 400: errorSchema, 404: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      await admin(request);
-      noStore(reply);
-      return getAdminPlace(app.db, request.params.id, { photoBaseUrl: opts.photoBaseUrl });
-    },
+    createAdminPlaceHandler(handlerOptions),
   );
 
   app.get(
@@ -80,11 +78,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 200: historySchema, 400: errorSchema, 404: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      await admin(request);
-      noStore(reply);
-      return placeHistory(app.db, request.params.id);
-    },
+    createPlaceHistoryHandler(handlerOptions),
   );
 
   app.get(
@@ -98,11 +92,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 200: candidateList, 400: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      await admin(request);
-      noStore(reply);
-      return listCandidates(app.db, request.query);
-    },
+    createCandidatesHandler(handlerOptions),
   );
 
   const evidence = "Tersedia dan Tidak perlu tanpa foto bertag fasilitas itu (pintu masuk untuk ramp) disimpan sebagai Belum tahu dan disebut di `downgraded`; setiap Tidak tersedia butuh alasan (400 `alasan_wajib`).";
@@ -118,11 +108,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 201: saveResult, 400: errorSchema, 422: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await admin(request);
-      const saved = await createPlace(app.db, opts.store, user.id, request.body, opts.now(), request.log);
-      return reply.code(201).send({ placeId: saved.placeId, status: saved.status, downgraded: saved.downgraded });
-    },
+    createAddPlaceHandler(handlerOptions),
   );
 
   app.patch(
@@ -137,11 +123,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 200: saveResult, 400: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
-    async (request) => {
-      const user = await admin(request);
-      const saved = await updatePlace(app.db, opts.store, user.id, request.params.id, request.body, opts.now(), request.log);
-      return { placeId: saved.placeId, status: saved.status, downgraded: saved.downgraded };
-    },
+    createUpdatePlaceHandler(handlerOptions),
   );
 
   app.delete(
@@ -156,11 +138,7 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 204: z.null(), 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await admin(request);
-      await unpublishPlace(app.db, { userId: user.id }, request.params.id, request.body.reason, opts.now());
-      return reply.code(204).send(null);
-    },
+    createUnpublishPlaceHandler(handlerOptions),
   );
 
   app.post(
@@ -175,10 +153,6 @@ export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = a
         response: { 204: z.null(), 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await admin(request);
-      await restorePlace(app.db, { userId: user.id }, request.params.id, request.body.reason, opts.now());
-      return reply.code(204).send(null);
-    },
+    createRestorePlaceHandler(handlerOptions),
   );
 };
