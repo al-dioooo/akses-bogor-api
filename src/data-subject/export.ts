@@ -5,6 +5,7 @@
 import { open, rm } from "node:fs/promises";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { audit } from "../audit/log.js";
+import { codeIdentifier } from "../auth/sign-in-service.js";
 import type { Db } from "../db/client.js";
 import { accounts, auditLog, dataSubjectRequests, photos, places, reportClarifications, reportEmails, reports, sessions, users, verifications } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
@@ -26,7 +27,7 @@ export const EXPORT_NOTES = {
 
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 /** Identifier baris kode email Better Auth untuk satu alamat; AksesBogor hanya memakai yang pertama. */
-export const codeIdentifiers = (email: string) => ["sign-in-otp-", "email-verification-otp-", "forget-password-otp-"].map((prefix) => `${prefix}${email}`);
+export const codeIdentifiers = (email: string) => [codeIdentifier(email), ...["email-verification-otp-", "forget-password-otp-"].map((prefix) => `${prefix}${email}`)];
 const none = [crypto.randomUUID()];
 
 /**
