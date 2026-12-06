@@ -1,27 +1,20 @@
-import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { type Auth, requireVerifier } from "../auth/auth-service.js";
 import { errorSchema } from "../http/errors.js";
-import { configuredAuth, guardedErrors } from "../http/guards.js";
-import { noStore } from "../http/reply.js";
-import type { PhotoStore } from "../photos/storage.js";
-import { rejectReport, requestClarification } from "../verification/decide.js";
-import { sendReportEmails, type EmailOptions } from "../verification/emails.js";
-import { publishReport } from "../verification/publish.js";
-import { moderatePhoto, reviewPhotoFile } from "../verification/photos.js";
-import { getReview, listQueue, listRecheck } from "../verification/queue.js";
+import { guardedErrors } from "../http/guards.js";
+import {
+  createClarifyHandler,
+  createModerationHandler,
+  createPublishHandler,
+  createQueueHandler,
+  createRecheckHandler,
+  createRejectHandler,
+  createReviewHandler,
+  createReviewPhotoHandler,
+  type VerificationHandlerOptions,
+} from "../verification/verification-handler.js";
 import { clarifyBody, decision, moderationBody, photoIdParams, publishBody, rejectBody, photoVersionQuery, queue, queueQuery, recheckList, reportIdParams, reportPhotoParams, review, reviewPhoto } from "../verification/schemas.js";
 
-export type VerifierRouteOptions = {
-  auth?: Auth;
-  /** Alamat publik bucket foto, untuk foto lokasi yang sudah tayang. */
-  photoBaseUrl?: string;
-  /** R2 atau folder lokal; kosong di production tanpa R2. */
-  store?: PhotoStore;
-  /** Pengirim dan alamat web untuk email status laporan (ADR-0039). */
-  email: EmailOptions;
-  now: () => Date;
-};
+export type VerificationRouteOptions = Omit<VerificationHandlerOptions, "db">;
 
 const TAG = "Verifikasi";
 
@@ -29,16 +22,9 @@ const TAG = "Verifikasi";
  * Panel verifikator (FR-30 sampai FR-38, ADR-0035). Setiap route memeriksa sesi dan peran verifikator atau admin,
  * dan tidak pernah mengembalikan laporan milik verifikator itu sendiri (FR-37).
  */
-export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async (app, opts) => {
-  const verifier = (request: FastifyRequest) => requireVerifier(configuredAuth(opts.auth), app.db, request, opts.now);
-  /** Mengirim email keputusan setelah transaksi selesai; yang gagal dicoba lagi tugas berkala (ADR-0039). */
-  const notify = async (request: FastifyRequest, reportId: string) => {
-    try {
-      await sendReportEmails(app.db, opts.email, opts.now(), { reportId, log: request.log });
-    } catch (error) {
-      request.log.warn({ err: error, reportId }, "email status laporan gagal dikirim");
-    }
-  };
+export const verificationRoutes: FastifyPluginAsyncZod<VerificationRouteOptions> = async (app, opts) => {
+  // Handler dibuat sekali, lalu dipasang ke masing-masing route (ADR-0060).
+  const handlerOptions = { ...opts, db: app.db };
 
   app.get(
     "/verifier/reports",
@@ -52,11 +38,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: queue, 400: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await verifier(request);
-      noStore(reply);
-      return listQueue(app.db, user.id, request.query.status);
-    },
+    createQueueHandler(handlerOptions),
   );
 
   app.get(
@@ -71,11 +53,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: review, 400: errorSchema, 404: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await verifier(request);
-      noStore(reply);
-      return getReview(app.db, user.id, request.params.id, { photoBaseUrl: opts.photoBaseUrl });
-    },
+    createReviewHandler(handlerOptions),
   );
 
   app.get(
@@ -92,12 +70,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 400: errorSchema, 404: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      const user = await verifier(request);
-      const data = await reviewPhotoFile(app.db, opts.store, user.id, request.params.id, request.query.versi, request.log);
-      // Berkas biner tanpa skema 200, jadi Fastify mengirimnya apa adanya; tipe reply hanya mengenal skema galat.
-      return reply.header("cache-control", "private, no-store").type("image/webp").send(Buffer.from(data) as never);
-    },
+    createReviewPhotoHandler(handlerOptions),
   );
 
   app.patch(
@@ -113,10 +86,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: reviewPhoto, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
-    async (request) => {
-      const user = await verifier(request);
-      return moderatePhoto(app.db, user.id, request.params.id, request.params.photoId, request.body, opts.now());
-    },
+    createModerationHandler(handlerOptions),
   );
 
   app.post(
@@ -132,12 +102,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
-    async (request) => {
-      const user = await verifier(request);
-      const result = await publishReport(app.db, opts.store, user.id, request.params.id, request.body, opts.now(), request.log);
-      await notify(request, request.params.id);
-      return { status: "diterbitkan" as const, placeId: result.placeId };
-    },
+    createPublishHandler(handlerOptions),
   );
 
   app.post(
@@ -153,12 +118,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
-    async (request) => {
-      const user = await verifier(request);
-      await rejectReport(app.db, opts.store, user.id, request.params.id, request.body, opts.now());
-      await notify(request, request.params.id);
-      return { status: "ditolak" as const, rejectionReason: request.body.reason };
-    },
+    createRejectHandler(handlerOptions),
   );
 
   app.post(
@@ -174,12 +134,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
-    async (request) => {
-      const user = await verifier(request);
-      const result = await requestClarification(app.db, user.id, request.params.id, request.body, opts.now());
-      await notify(request, request.params.id);
-      return { status: result.status, clarificationDueAt: result.dueAt };
-    },
+    createClarifyHandler(handlerOptions),
   );
 
   app.get(
@@ -192,10 +147,6 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         response: { 200: recheckList, ...guardedErrors },
       },
     },
-    async (request, reply) => {
-      await verifier(request);
-      noStore(reply);
-      return listRecheck(app.db, opts.now());
-    },
+    createRecheckHandler(handlerOptions),
   );
 };
