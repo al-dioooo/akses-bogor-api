@@ -3,7 +3,7 @@ import { adminRoutes } from "../routes/admin.js";
 import { adminPlaceRoutes } from "../routes/admin-places.js";
 import { agentRoutes } from "../routes/agent.js";
 import { assistantRoutes } from "../routes/assistant.js";
-import { authRoutes } from "../routes/auth.js";
+import { authRoutes } from "../routes/auth-route.js";
 import { districtRoutes } from "../routes/districts.js";
 import { healthRoutes } from "../routes/health.js";
 import { mapRoutes } from "../routes/map.js";
