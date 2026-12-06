@@ -99,11 +99,11 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/email` | Isi email dan pengirim Resend atau log (ADR-0030) |
 | `src/admin` | Peran akun: tim verifikasi, memberi dan mencabut peran (ADR-0035) |
 | `src/audit` | Penulis log audit dan pembanding nilai sebelum dan sesudah (ADR-0038) |
-| `src/verification` | Panel verifikator: antrean, laporan untuk diperiksa, foto laporan yang belum terbit beserta moderasinya (`photos.ts`, ADR-0037), dan lokasi yang perlu dicek ulang (ADR-0035, ADR-0036) |
+| `src/verification` | Panel verifikator, dengan handler HTTP di `verification-handler.ts` (ADR-0060) dan modul logika sebagai service: antrean, laporan untuk diperiksa, foto laporan yang belum terbit beserta moderasinya (`photos.ts`, ADR-0037), dan lokasi yang perlu dicek ulang (ADR-0035, ADR-0036) |
 | `src/knowledge` | Basis pengetahuan agen rute: pengolah data OSM, regulasi, dan dokumen, penulisan per sumber, dan retrieval full-text (ADR-0042) |
 | `src/contribute` | Data untuk kontributor: jumlah disabilitas terdaftar, tempat umum OSM tanpa data AksesBogor, prioritas kecamatan, dan batas kecamatan untuk peta (ADR-0043), dengan skema Zod route kecamatan (`schemas.ts`) |
 | `src/agent` | Alat untuk model agen kontributor dan asisten rute publik, daftar alat dengan larik `tools` format OpenAI, adapter Claude API dan OpenRouter, putaran agen untuk `POST /agent/ask` dan `POST /route-assistant/ask`, instruksi sistem, pemeriksaan jawaban, batas harian, dan skema Zod route agen dan asisten (`schemas.ts`) (ADR-0042, ADR-0043, ADR-0047, ADR-0050) |
-| `src/routes` | Route Fastify, satu berkas per kelompok. Route yang sudah memakai lapisan route, handler, dan service (ADR-0060) bernama `<domain>-route.ts`, mis. `auth-route.ts`, `places-route.ts`, `districts-route.ts`, `map-route.ts`, `reports-route.ts` |
+| `src/routes` | Route Fastify, satu berkas per kelompok. Route yang sudah memakai lapisan route, handler, dan service (ADR-0060) bernama `<domain>-route.ts`, mis. `auth-route.ts`, `places-route.ts`, `districts-route.ts`, `map-route.ts`, `reports-route.ts`, `verification-route.ts` |
 | `scripts` | Skrip pendukung, mis. pembuat `docs/openapi.json`, dan pengambil data basis pengetahuan di `scripts/pengetahuan/` |
 | `test` | Tes Vitest dengan `app.inject`; tes database memakai PGlite + PostGIS di dalam proses |
 | `docs` | Diagram ini dan API spec |

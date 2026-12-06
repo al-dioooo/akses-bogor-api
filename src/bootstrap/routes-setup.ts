@@ -10,7 +10,7 @@ import { mapRoutes } from "../routes/map-route.js";
 import { meRoutes } from "../routes/me.js";
 import { placeRoutes } from "../routes/places-route.js";
 import { reportRoutes } from "../routes/reports-route.js";
-import { verifierRoutes } from "../routes/verifier.js";
+import { verificationRoutes } from "../routes/verification-route.js";
 import type { Container } from "./container-setup.js";
 import { hintRoutesSetup } from "./hint-routes-setup.js";
 import type { App } from "./server-setup.js";
@@ -31,7 +31,7 @@ export async function routesSetup(app: App, env: Env, c: Container) {
   await app.register(adminRoutes, { auth, now });
   await app.register(reportRoutes, { auth, store: photoStore, now });
   await app.register(adminPlaceRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, now });
-  await app.register(verifierRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, email: reportEmail, now });
+  await app.register(verificationRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, email: reportEmail, now });
   await app.register(agentRoutes, {
     auth,
     enabled: env.ROUTE_AGENT_ENABLED,
