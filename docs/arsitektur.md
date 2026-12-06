@@ -94,7 +94,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/places` | Lokasi dan kecamatan dalam lapisan handler dan service (ADR-0060): handler HTTP route lokasi dan kecamatan (`places-handler.ts`), kandidat OSM sebagai GeoJSON, lokasi wajib ada, dan pemeriksaan data disabilitas (`places-service.ts`), query baca lokasi (`queries.ts`), dan skema Zod (`schemas.ts`) |
 | `src/reports` | Query dan skema laporan: Laporan saya, cek kecamatan dan lokasi mirip |
 | `src/photos` | Pemeriksaan dan pemrosesan foto (sharp), penyimpanan R2 atau folder lokal, dan pembersihan berkas (ADR-0031) |
-| `src/map` | Token Mapbox sementara untuk browser (ADR-0016), pencarian tempat lewat Search Box (ADR-0032), rute jalan kaki lewat Directions dengan hambatan OSM di dekatnya, hanya untuk browser pengguna (ADR-0042), dan skema Zod route Peta dan rute (`schemas.ts`) |
+| `src/map` | Token Mapbox sementara untuk browser (ADR-0016), pencarian tempat lewat Search Box (ADR-0032), rute jalan kaki lewat Directions dengan hambatan OSM di dekatnya, hanya untuk browser pengguna (ADR-0042), skema Zod route Peta dan rute (`schemas.ts`), serta lapisan handler dan service route Peta (ADR-0060): handler HTTP (`map-handler.ts`) dan token serta pencarian dengan galat penyedia (`map-service.ts`) |
 | `src/auth` | Akun (ADR-0029) dalam lapisan handler dan service (ADR-0060): handler HTTP route masuk dan keluar (`auth-handler.ts`), konfigurasi Better Auth dan pemeriksaan sesi (`auth-service.ts`), kode masuk lewat email, masuk dengan Google, dan keluar (`sign-in-service.ts`), hapus akun dan pembersihan berkala (`account-service.ts`), aturan akun (`rules.ts`), dan skema Zod route masuk (`schemas.ts`) |
 | `src/email` | Isi email dan pengirim Resend atau log (ADR-0030) |
 | `src/admin` | Peran akun: tim verifikasi, memberi dan mencabut peran (ADR-0035) |
@@ -103,7 +103,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/knowledge` | Basis pengetahuan agen rute: pengolah data OSM, regulasi, dan dokumen, penulisan per sumber, dan retrieval full-text (ADR-0042) |
 | `src/contribute` | Data untuk kontributor: jumlah disabilitas terdaftar, tempat umum OSM tanpa data AksesBogor, prioritas kecamatan, dan batas kecamatan untuk peta (ADR-0043), dengan skema Zod route kecamatan (`schemas.ts`) |
 | `src/agent` | Alat untuk model agen kontributor dan asisten rute publik, daftar alat dengan larik `tools` format OpenAI, adapter Claude API dan OpenRouter, putaran agen untuk `POST /agent/ask` dan `POST /route-assistant/ask`, instruksi sistem, pemeriksaan jawaban, batas harian, dan skema Zod route agen dan asisten (`schemas.ts`) (ADR-0042, ADR-0043, ADR-0047, ADR-0050) |
-| `src/routes` | Route Fastify, satu berkas per kelompok. Route yang sudah memakai lapisan route, handler, dan service (ADR-0060) bernama `<domain>-route.ts`, mis. `auth-route.ts`, `places-route.ts`, `districts-route.ts` |
+| `src/routes` | Route Fastify, satu berkas per kelompok. Route yang sudah memakai lapisan route, handler, dan service (ADR-0060) bernama `<domain>-route.ts`, mis. `auth-route.ts`, `places-route.ts`, `districts-route.ts`, `map-route.ts` |
 | `scripts` | Skrip pendukung, mis. pembuat `docs/openapi.json`, dan pengambil data basis pengetahuan di `scripts/pengetahuan/` |
 | `test` | Tes Vitest dengan `app.inject`; tes database memakai PGlite + PostGIS di dalam proses |
 | `docs` | Diagram ini dan API spec |
