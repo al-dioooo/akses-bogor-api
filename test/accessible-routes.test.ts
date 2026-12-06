@@ -10,7 +10,7 @@ import { ACCESSIBLE_NOTE } from "../src/map/accessible-route.js";
 import { WAY } from "../src/map/accessible-ways.js";
 import { encodePolyline } from "../src/map/polyline.js";
 import { placesNamed } from "../src/places/queries.js";
-import { ACCESSIBLE_ROUTES_PER_HOUR } from "../src/routes/agent.js";
+import { ACCESSIBLE_ROUTES_PER_HOUR } from "../src/routes/agent-route.js";
 import { createTestDb } from "./helpers/db.js";
 
 const base = {
