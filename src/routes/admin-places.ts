@@ -17,7 +17,8 @@ import {
 } from "../admin/schemas.js";
 import type { Auth } from "../auth/auth.js";
 import { requireAdmin } from "../auth/session.js";
-import { HttpError, errorSchema } from "../http/errors.js";
+import { errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { placeIdParams } from "../places/schemas.js";
 
@@ -30,10 +31,7 @@ const TAG = "Admin";
  * pengguna mendapat 403.
  */
 export const adminPlaceRoutes: FastifyPluginAsyncZod<AdminPlaceRouteOptions> = async (app, opts) => {
-  const admin = (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return requireAdmin(opts.auth, app.db, request, opts.now);
-  };
+  const admin = (request: FastifyRequest) => requireAdmin(configuredAuth(opts.auth), app.db, request, opts.now);
   const guarded = { 401: errorSchema, 403: errorSchema, 503: errorSchema };
 
   app.get(

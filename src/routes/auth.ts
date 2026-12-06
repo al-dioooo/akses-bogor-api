@@ -10,6 +10,7 @@ import type { Db } from "../db/client.js";
 import { verifications } from "../db/schema.js";
 import { codeEmail, type Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 
 export type AuthRouteOptions = {
   /** Kosong bila `BETTER_AUTH_SECRET` belum diatur di production. */
@@ -114,10 +115,7 @@ function googleEmailVerified(idToken: string) {
 }
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, opts) => {
-  const ready = () => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return opts.auth;
-  };
+  const ready = () => configuredAuth(opts.auth);
 
   // Batas per email (ADR-0029). Satu permintaan hanya menjalankan satu hook rate limit, jadi batas per email dihitung
   // di dalam handler dengan store yang sama, setelah batas per klien di config route.

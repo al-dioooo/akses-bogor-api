@@ -7,6 +7,7 @@ import type { Auth } from "../auth/auth.js";
 import { needsCompletion, requireSession } from "../auth/session.js";
 import { photos } from "../db/schema.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 import { MAX_PHOTO_BYTES, photoTooLarge, processPhoto } from "../photos/process.js";
 import { reportPhotoKey, type PhotoStore } from "../photos/storage.js";
 import { nearbyPlaces, requireDistrict } from "../reports/location.js";
@@ -41,8 +42,7 @@ const uploaded = z
 export const reportRoutes: FastifyPluginAsyncZod<ReportRouteOptions> = async (app, opts) => {
   /** Akun yang boleh mengirim laporan: sudah masuk dan sudah melengkapi akun (FR-11). */
   const reporter = async (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    const { user } = await requireSession(opts.auth, app.db, request, opts.now);
+    const { user } = await requireSession(configuredAuth(opts.auth), app.db, request, opts.now);
     if (needsCompletion(user)) throw new HttpError(403, "akun_belum_lengkap", "Lengkapi akun dulu sebelum mengirim laporan.");
     return user;
   };

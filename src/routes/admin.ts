@@ -4,7 +4,8 @@ import { z } from "zod";
 import { listTeam, revokeVerifier, setRoleByEmail } from "../admin/roles.js";
 import type { Auth } from "../auth/auth.js";
 import { requireAdmin } from "../auth/session.js";
-import { HttpError, errorSchema } from "../http/errors.js";
+import { errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 
 export type AdminRouteOptions = { auth?: Auth; now: () => Date };
 
@@ -21,10 +22,7 @@ const member = z
 
 /** Tim verifikator (FR-36, ADR-0035): admin memberi dan mencabut peran verifikator. Peran admin hanya lewat skrip. */
 export const adminRoutes: FastifyPluginAsyncZod<AdminRouteOptions> = async (app, opts) => {
-  const admin = (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return requireAdmin(opts.auth, app.db, request, opts.now);
-  };
+  const admin = (request: FastifyRequest) => requireAdmin(configuredAuth(opts.auth), app.db, request, opts.now);
 
   app.get(
     "/admin/team",

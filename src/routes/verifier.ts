@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Auth } from "../auth/auth.js";
 import { requireVerifier } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 import { blurPhoto } from "../photos/blur.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { rejectReport, requestClarification } from "../verification/decide.js";
@@ -30,10 +31,7 @@ const TAG = "Verifikasi";
  * dan tidak pernah mengembalikan laporan milik verifikator itu sendiri (FR-37).
  */
 export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async (app, opts) => {
-  const verifier = (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return requireVerifier(opts.auth, app.db, request, opts.now);
-  };
+  const verifier = (request: FastifyRequest) => requireVerifier(configuredAuth(opts.auth), app.db, request, opts.now);
   const guarded = { 401: errorSchema, 403: errorSchema, 503: errorSchema };
   /** Mengirim email keputusan setelah transaksi selesai; yang gagal dicoba lagi tugas berkala (ADR-0039). */
   const notify = async (request: FastifyRequest, reportId: string) => {

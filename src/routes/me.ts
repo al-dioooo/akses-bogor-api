@@ -9,6 +9,7 @@ import { needsCompletion, requireSession, toUser, userSchema } from "../auth/ses
 import { users } from "../db/schema.js";
 import { accountDeletedEmail, type Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
 import { answerClarification, getMyReport } from "../reports/clarification.js";
 import { clarificationBody, listMyReports, myReport, myReports } from "../reports/mine.js";
 
@@ -33,10 +34,7 @@ const completeBody = z.object({
 
 /** Route untuk akun yang sedang masuk. Server web mengirim token sesi sebagai `Authorization: Bearer` (ADR-0029). */
 export const meRoutes: FastifyPluginAsyncZod<MeRouteOptions> = async (app, opts) => {
-  const session = async (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return requireSession(opts.auth, app.db, request, opts.now);
-  };
+  const session = async (request: FastifyRequest) => requireSession(configuredAuth(opts.auth), app.db, request, opts.now);
 
   const updateUser = async (id: string, values: Partial<typeof users.$inferInsert>) => {
     const [row] = await app.db
