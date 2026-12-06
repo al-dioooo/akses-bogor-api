@@ -1,7 +1,6 @@
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import type { Auth } from "../auth/auth-service.js";
-import { requireVerifier } from "../auth/session.js";
+import { type Auth, requireVerifier } from "../auth/auth-service.js";
 import { errorSchema } from "../http/errors.js";
 import { configuredAuth, guardedErrors } from "../http/guards.js";
 import { noStore } from "../http/reply.js";
