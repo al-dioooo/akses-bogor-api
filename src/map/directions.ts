@@ -2,6 +2,7 @@
 // token rahasia yang sama dengan pencarian tempat. Hasilnya hanya untuk ditampilkan kepada pengguna, tidak pernah
 // dikirim ke model (Product Terms Mapbox §1.5). Jawaban Mapbox tidak disimpan di database atau log (Product Terms
 // Mapbox melarang menyimpan hasil Navigation API) dan profil ini tidak mengenal kebutuhan kursi roda.
+import { wibDate } from "../lib/time.js";
 
 export type LatLng = { lat: number; lng: number };
 
@@ -42,8 +43,6 @@ type Options = { token: string; now: () => Date; fetch?: typeof fetch; perDay?: 
 
 type Step = { distance?: number; duration?: number; name?: string; maneuver?: { type?: string; instruction?: string; location?: [number, number] } };
 type Answer = { code?: string; routes?: { distance?: number; duration?: number; geometry?: { coordinates?: [number, number][] }; legs?: { steps?: Step[] }[] }[] };
-
-const wibDate = (date: Date) => new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 export function mapboxWalking({ token, now, fetch = globalThis.fetch, perDay = DIRECTIONS_PER_DAY }: Options): WalkingRouter {
   let day = "";

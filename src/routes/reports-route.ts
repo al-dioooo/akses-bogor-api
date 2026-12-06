@@ -1,7 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { HttpError, errorSchema } from "../http/errors.js";
-import { HOUR_MS } from "../http/rate-limit.js";
+import { HOUR_MS } from "../lib/time.js";
 import { MAX_PHOTO_BYTES, photoTooLarge } from "../photos/process.js";
 import {
   PHOTO_UPLOADS_PER_HOUR,

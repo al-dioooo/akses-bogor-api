@@ -13,7 +13,7 @@ import { QUESTIONS_PER_ACCOUNT_PER_DAY } from "../agent/limits.js";
 import { AGENT_TOOLS } from "../agent/registry.js";
 import { agentAskBody, agentAskResponse, toolList } from "../agent/schemas.js";
 import { errorSchema } from "../http/errors.js";
-import { HOUR_MS } from "../http/rate-limit.js";
+import { HOUR_MS } from "../lib/time.js";
 import { accessibleBody, accessibleResponse, obstaclesBody, obstaclesResponse, walkingBody, walkingResponse } from "../map/schemas.js";
 
 const TAG_AGENT = "Agen rute";

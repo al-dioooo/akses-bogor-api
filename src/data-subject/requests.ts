@@ -6,13 +6,13 @@ import { audit } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { dataSubjectRequests, users, type dataSubjectRequestKind, type dataSubjectRequestOutcome } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { HOUR_MS } from "../lib/time.js";
 
 export type RequestKind = (typeof dataSubjectRequestKind.enumValues)[number];
 export type RequestOutcome = (typeof dataSubjectRequestOutcome.enumValues)[number];
 
 /** Batas jawaban yang dijanjikan Kebijakan Privasi. */
 export const RESPONSE_HOURS = 72;
-const HOUR_MS = 60 * 60 * 1000;
 export const responseDue = (receivedAt: Date) => new Date(receivedAt.getTime() + RESPONSE_HOURS * HOUR_MS);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

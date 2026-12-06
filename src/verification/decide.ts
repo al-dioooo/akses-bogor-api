@@ -6,13 +6,13 @@ import { audit, type Actor } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { photoDeletions, photos, reportClarifications, reportEmails, reports, type rejectionReason, type reportEmailKind } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { DAY_MS } from "../lib/time.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { alreadyDecided, isReviewable } from "./photos.js";
 import { ownReport, reportHeld, reportNotFound } from "./queue.js";
 
 /** Tenggat jawaban klarifikasi (ADR-0019, ADR-0036). */
 export const CLARIFICATION_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type RejectionReason = (typeof rejectionReason.enumValues)[number];
 /** Alasan yang boleh dipilih verifikator; R6 hanya dipakai sistem. */
