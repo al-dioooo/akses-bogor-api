@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
@@ -10,6 +10,8 @@ import type { Db } from "../db/client.js";
 import { verifications } from "../db/schema.js";
 import { codeEmail, type Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
+import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
 
 export type AuthRouteOptions = {
   /** Kosong bila `BETTER_AUTH_SECRET` belum diatur di production. */
@@ -45,12 +47,6 @@ const signedIn = z
 
 /** Kode email sudah terkirim; berapa lama sampai bisa minta lagi dalam detik, dibulatkan ke atas. */
 const seconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
-
-function tooManyRequests(reply: FastifyReply, ttlMs: number, message: (seconds: number) => string) {
-  const wait = seconds(ttlMs);
-  reply.header("retry-after", wait);
-  return new HttpError(429, "kode_terlalu_sering", message(wait));
-}
 
 // Better Auth menyimpan kode email dengan identifier `sign-in-otp-<email>` dan nilai `<hash>:<percobaan>`.
 const codeIdentifier = (address: string) => `sign-in-otp-${address}`;
@@ -114,10 +110,7 @@ function googleEmailVerified(idToken: string) {
 }
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, opts) => {
-  const ready = () => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return opts.auth;
-  };
+  const ready = () => configuredAuth(opts.auth);
 
   // Batas per email (ADR-0029). Satu permintaan hanya menjalankan satu hook rate limit, jadi batas per email dihitung
   // di dalam handler dengan store yang sama, setelah batas per klien di config route.
@@ -128,7 +121,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
   });
   const perEmailHour = app.createRateLimit({
     max: CODES_PER_EMAIL_PER_HOUR,
-    timeWindow: 60 * 60 * 1000,
+    timeWindow: HOUR_MS,
     keyGenerator: (request) => `kode-jam:${(request.body as { email: string }).email}`,
   });
 
@@ -164,12 +157,14 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       const { mailer } = opts;
       if (!mailer) throw new HttpError(503, "email_belum_diatur", "Kode email belum bisa dikirim. Masuk dengan Google, atau coba lagi nanti.");
 
-      const pause = await perEmailPause(request);
-      if (!pause.isAllowed && pause.isExceeded) throw tooManyRequests(reply, pause.ttl, (wait) => `Tunggu ${wait} detik sebelum meminta kode baru.`);
-      const hour = await perEmailHour(request);
-      if (!hour.isAllowed && hour.isExceeded) {
-        throw tooManyRequests(reply, hour.ttl, (wait) => `Sudah ${CODES_PER_EMAIL_PER_HOUR} kode diminta untuk email ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`);
-      }
+      throwIfLimited(reply, await perEmailPause(request), "kode_terlalu_sering", (wait) => `Tunggu ${wait} detik sebelum meminta kode baru.`, seconds);
+      throwIfLimited(
+        reply,
+        await perEmailHour(request),
+        "kode_terlalu_sering",
+        (wait) => `Sudah ${CODES_PER_EMAIL_PER_HOUR} kode diminta untuk email ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`,
+        seconds,
+      );
 
       // Kode lama untuk email ini dibatalkan; Better Auth menyimpan kode baru sebagai HMAC dan mengembalikan kodenya.
       const address = request.body.email;

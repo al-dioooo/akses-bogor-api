@@ -3,6 +3,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Auth } from "../auth/auth.js";
 import { requireVerifier } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth, guardedErrors } from "../http/guards.js";
+import { noStore } from "../http/reply.js";
 import { blurPhoto } from "../photos/blur.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { rejectReport, requestClarification } from "../verification/decide.js";
@@ -30,11 +32,7 @@ const TAG = "Verifikasi";
  * dan tidak pernah mengembalikan laporan milik verifikator itu sendiri (FR-37).
  */
 export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async (app, opts) => {
-  const verifier = (request: FastifyRequest) => {
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    return requireVerifier(opts.auth, app.db, request, opts.now);
-  };
-  const guarded = { 401: errorSchema, 403: errorSchema, 503: errorSchema };
+  const verifier = (request: FastifyRequest) => requireVerifier(configuredAuth(opts.auth), app.db, request, opts.now);
   /** Mengirim email keputusan setelah transaksi selesai; yang gagal dicoba lagi tugas berkala (ADR-0039). */
   const notify = async (request: FastifyRequest, reportId: string) => {
     try {
@@ -53,12 +51,12 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         description:
           "Laporan baru, perubahan, dan kekurangan, terlama dulu (FR-30). `status=klarifikasi` berisi laporan yang menunggu jawaban pelapor. Laporan milik verifikator itu sendiri tidak ikut (FR-37); jumlahnya ada di `ownWaiting`, supaya antrean kosong tidak terbaca semua laporan sudah diperiksa.",
         querystring: queueQuery,
-        response: { 200: queue, 400: errorSchema, ...guarded },
+        response: { 200: queue, 400: errorSchema, ...guardedErrors },
       },
     },
     async (request, reply) => {
       const user = await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listQueue(app.db, user.id, request.query.status);
     },
   );
@@ -72,12 +70,12 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         description:
           "Semua isian, foto (tanpa alamat; dibuka lewat `GET /verifier/photos/{id}`), titik, klarifikasi, data lokasi saat ini untuk dibandingkan, dan lokasi mirip di sekitar (FR-31). Pelapor hanya disebut dengan nama tampilan. Laporan sendiri menjawab 403 `laporan_sendiri` (FR-37).",
         params: reportIdParams,
-        response: { 200: review, 400: errorSchema, 404: errorSchema, ...guarded },
+        response: { 200: review, 400: errorSchema, 404: errorSchema, ...guardedErrors },
       },
     },
     async (request, reply) => {
       const user = await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return getReview(app.db, user.id, request.params.id, { photoBaseUrl: opts.photoBaseUrl });
     },
   );
@@ -93,7 +91,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         params: photoIdParams,
         querystring: photoVersionQuery,
         produces: ["image/webp"],
-        response: { 400: errorSchema, 404: errorSchema, 502: errorSchema, ...guarded },
+        response: { 400: errorSchema, 404: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
     async (request, reply) => {
@@ -123,7 +121,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
           "Memperbaiki tag dan keterangan, menyembunyikan foto, atau mengganti area kabur (paling banyak 20, dalam pecahan 0 sampai 1) sebelum keputusan (FR-34, ADR-0037). Tersimpan langsung dan dicatat di log audit tanpa isi keterangan. Laporan yang sudah diputuskan 409 `sudah_diputuskan`.",
         params: reportPhotoParams,
         body: moderationBody,
-        response: { 200: reviewPhoto, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guarded },
+        response: { 200: reviewPhoto, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
     async (request) => {
@@ -142,7 +140,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
           "Membuat lokasi baru, atau memperbarui lokasi yang sama untuk perubahan dan kekurangan (FR-27, FR-32, FR-33, ADR-0036). Jawaban tanpa bukti menjadi Belum tahu, dan status dihitung dengan aturan pintu masuk dulu. Foto yang tidak disembunyikan disalin ke bucket publik dengan area kabur; foto asli dan foto tersembunyi dihapus (ADR-0037). Galat: 400 `alasan_wajib` atau `isian_wajib`, 409 `sudah_diputuskan` atau `lokasi_berubah`, 422 `di_luar_kota_bogor`, 502 `foto_gagal_diterbitkan`. Pelapor mendapat email (FR-40).",
         params: reportIdParams,
         body: publishBody,
-        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 502: errorSchema, ...guarded },
+        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 502: errorSchema, ...guardedErrors },
       },
     },
     async (request) => {
@@ -163,7 +161,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
           "Menolak dengan alasan baku R1 sampai R5 (FR-32). Semua foto laporan dihapus; isian tetap ada untuk Laporan saya. Pelapor mendapat email berisi pesan baku alasannya (FR-40). Laporan yang sudah diputuskan 409 `sudah_diputuskan`; laporan sendiri 403.",
         params: reportIdParams,
         body: rejectBody,
-        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guarded },
+        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
     async (request) => {
@@ -184,7 +182,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
           "Mengirim pertanyaan ke pelapor lewat email dengan tenggat 7 × 24 jam (FR-32, FR-41, ADR-0036). Tanpa jawaban sampai tenggat, laporan ditolak otomatis dengan R6. Hanya dari status menunggu; laporan yang masih menunggu jawaban 409 `klarifikasi_terbuka`.",
         params: reportIdParams,
         body: clarifyBody,
-        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guarded },
+        response: { 200: decision, 400: errorSchema, 404: errorSchema, 409: errorSchema, ...guardedErrors },
       },
     },
     async (request) => {
@@ -202,12 +200,12 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
         tags: [TAG],
         summary: "Lokasi yang perlu dicek ulang",
         description: "Lokasi yang terakhir diverifikasi lebih dari 12 bulan lalu, terlama dulu, paling banyak 100 (FR-38). Pengecekan ulang memakai Edit lokasi.",
-        response: { 200: recheckList, ...guarded },
+        response: { 200: recheckList, ...guardedErrors },
       },
     },
     async (request, reply) => {
       await verifier(request);
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return listRecheck(app.db, opts.now());
     },
   );

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { HttpError } from "./errors.js";
 
 /** Header dari server Next.js: rahasia bersama dan IP pengunjung yang halamannya sedang dirender. */
 export const WEB_SERVER_SECRET_HEADER = "x-web-server-secret";
@@ -31,4 +32,27 @@ export function createRateLimitKey(webServerSecret?: string) {
     }
     return ipHeader(request, "cf-connecting-ip") ?? request.ip;
   };
+}
+
+/** Jendela rate limit per jam untuk `app.createRateLimit`, dalam milidetik. */
+export const HOUR_MS = 60 * 60 * 1000;
+
+/** Hasil satu pemeriksaan dari fungsi buatan `app.createRateLimit`. */
+type LimitResult = { isAllowed: true } | { isAllowed: false; isExceeded: boolean; ttl: number };
+
+/**
+ * Bila `result` sudah melewati batas: mengisi `retry-after` dengan sisa waktu dalam detik, lalu melempar 429 dengan
+ * kode dan pesan route itu. `seconds` membulatkan sisa waktu (bawaan: ke atas), dan pesan boleh memakai hasilnya.
+ */
+export function throwIfLimited(
+  reply: FastifyReply,
+  result: LimitResult,
+  code: string,
+  message: string | ((seconds: number) => string),
+  seconds: (ttlMs: number) => number = (ttlMs) => Math.ceil(ttlMs / 1000),
+) {
+  if (result.isAllowed || !result.isExceeded) return;
+  const wait = seconds(result.ttl);
+  reply.header("retry-after", wait);
+  throw new HttpError(429, code, typeof message === "string" ? message : message(wait));
 }

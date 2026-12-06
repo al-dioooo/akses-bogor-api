@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { noStore } from "../http/reply.js";
 import { SearchQuotaError, type SearchPoint, type SearchResult } from "../map/search.js";
 import type { MapToken } from "../map/token.js";
 import { placesNamed } from "../places/queries.js";
@@ -74,7 +75,7 @@ export const mapRoutes: FastifyPluginAsyncZod<MapRouteOptions> = async (app, opt
         request.log.warn({ err: error }, "token Mapbox gagal dibuat");
         throw new HttpError(502, "peta_tidak_tersedia", "Peta sedang tidak bisa dimuat. Coba lagi sebentar lagi.");
       }
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return token;
     },
   );
@@ -111,7 +112,7 @@ export const mapRoutes: FastifyPluginAsyncZod<MapRouteOptions> = async (app, opt
         request.log.warn({ err: error }, "pencarian Mapbox gagal");
         throw new HttpError(502, "pencarian_gagal", "Pencarian tempat sedang gangguan. Coba lagi, atau geser peta.");
       }
-      reply.header("cache-control", "no-store");
+      noStore(reply);
       return { places: await placesNamed(app.db, q), results };
     },
   );

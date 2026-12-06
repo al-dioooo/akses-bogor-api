@@ -12,6 +12,9 @@ import { currentSession, needsCompletion, requireSession } from "../auth/session
 import { osmFeatureKind } from "../db/schema.js";
 import { prioritySchema } from "./districts.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { configuredAuth } from "../http/guards.js";
+import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
+import { noStore } from "../http/reply.js";
 import { accessibleRoute, type AccessibleRouteContext } from "../map/accessible-route.js";
 import type { WayFlagsSource } from "../map/accessible-ways.js";
 import type { WalkingRouter } from "../map/directions.js";
@@ -20,7 +23,6 @@ import { routeObstacles, walkingRoute, type RouteContext } from "../map/walking-
 
 const TAG_AGENT = "Agen rute";
 const TAG_ROUTE = "Rute jalan kaki";
-const HOUR_MS = 60 * 60 * 1000;
 /** Permintaan ke semua route agen dan rute per akun per jam: cukup untuk belasan pertanyaan dan beberapa rute. */
 export const AGENT_CALLS_PER_HOUR = 120;
 /** Rute jalan kaki per akun per jam; setiap rute memakai satu permintaan Mapbox Directions. */
@@ -188,20 +190,15 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
   /** Batas per akun, atau per IP untuk pengunjung asisten rute publik. */
   const checkLimits = async (request: FastifyRequest, reply: FastifyReply, limits: ReturnType<typeof limit>[]) => {
     for (const check of limits) {
-      const result = await check(request);
-      if (!result.isAllowed && result.isExceeded) {
-        reply.header("retry-after", Math.ceil(result.ttl / 1000));
-        throw new HttpError(429, "agen_terlalu_sering", "Batas pemakaian agen rute untuk akun Anda tercapai. Coba lagi nanti.");
-      }
+      throwIfLimited(reply, await check(request), "agen_terlalu_sering", "Batas pemakaian agen rute untuk akun Anda tercapai. Coba lagi nanti.");
     }
-    reply.header("cache-control", "no-store");
+    noStore(reply);
   };
 
   /** Akun yang boleh memakai agen rute, lalu batas per akun. */
   const member = async (request: FastifyRequest, reply: FastifyReply, limits: ReturnType<typeof limit>[]) => {
     if (!opts.enabled) throw new HttpError(503, "agen_rute_belum_aktif", "Agen rute belum dibuka.");
-    if (!opts.auth) throw new HttpError(503, "akun_belum_diatur", "Fitur akun belum diatur di server.");
-    const { user } = await requireSession(opts.auth, app.db, request, opts.now);
+    const { user } = await requireSession(configuredAuth(opts.auth), app.db, request, opts.now);
     if (needsCompletion(user)) throw new HttpError(403, "akun_belum_lengkap", "Lengkapi akun dulu sebelum memakai agen rute.");
     accountOf.set(request, user.id);
     await checkLimits(request, reply, limits);
