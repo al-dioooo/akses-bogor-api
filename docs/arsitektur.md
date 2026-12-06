@@ -86,6 +86,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | Folder | Isi |
 | --- | --- |
 | `src/config` | Validasi environment variable |
+| `src/bootstrap` | Tahap penyusunan aplikasi yang dipanggil `buildApp` di `src/app.ts` (ADR-0060), berurutan: instance Fastify (`server-setup.ts`), database (`database-setup.ts`), objek bersama seperti mailer, akun, penyimpanan foto, klien peta, dan model AI (`container-setup.ts`), plugin swagger, CORS, dan rate limit (`app-plugin-setup.ts`), penanganan galat (`error-handler-setup.ts`), pendaftaran route (`routes-setup.ts`), dan penjadwal latar belakang (`background-job-setup.ts`). Penyedia petunjuk dibuat di `hint-routes-setup.ts` saja, di luar container yang memegang model AI (ADR-0052) |
 | `src/db` | Klien Drizzle dan skema tabel |
 | `drizzle` | Migrasi SQL hasil `pnpm db:generate` |
 | `src/http` | Kelas galat dan skema respons galat, pemeriksaan bersama untuk route (`guards.ts`: akun belum diatur, galat 401/403/503), kunci rate limit dan galat 429 dengan `retry-after` (`rate-limit.ts`), dan header `no-store` (`reply.ts`) |
