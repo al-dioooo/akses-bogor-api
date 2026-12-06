@@ -1,21 +1,13 @@
-import Fastify, { type FastifyError } from "fastify";
-import cors from "@fastify/cors";
-import rateLimit from "@fastify/rate-limit";
-import swagger from "@fastify/swagger";
-import {
-  hasZodFastifySchemaValidationErrors,
-  jsonSchemaTransform,
-  serializerCompiler,
-  validatorCompiler,
-  type ZodTypeProvider,
-} from "fastify-type-provider-zod";
 import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
+import { databaseSetup } from "./bootstrap/database-setup.js";
+import { errorHandlerSetup } from "./bootstrap/error-handler-setup.js";
+import { appPluginSetup } from "./bootstrap/app-plugin-setup.js";
+import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
-import { createDb, type Db } from "./db/client.js";
+import type { Db } from "./db/client.js";
 import { logMailer, resendMailer, type Mailer } from "./email/mailer.js";
-import { HttpError } from "./http/errors.js";
-import { createRateLimitKey, WEB_SERVER_SECRET_HEADER } from "./http/rate-limit.js";
+import { createRateLimitKey } from "./http/rate-limit.js";
 import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit } from "./agent/limits.js";
 import { agentModel } from "./agent/provider.js";
 import { wayFlagsFile } from "./map/accessible-ways.js";
@@ -45,90 +37,20 @@ import { verifierRoutes } from "./routes/verifier.js";
 // Hanya untuk pengembangan lokal tanpa BETTER_AUTH_SECRET. Production tanpa secret mematikan route akun (503).
 const DEVELOPMENT_AUTH_SECRET = "rahasia-pengembangan-lokal-aksesbogor-jangan-dipakai-di-production";
 
-declare module "fastify" {
-  interface FastifyInstance {
-    db: Db;
-  }
-}
-
 /**
  * `deps` dipakai tes: `db` (PGlite), `now` (jam tetap), `fetch` (Mapbox tiruan), `mailer` (email ditampung), dan
  * `photoStore` (penyimpanan foto tiruan). Tanpa `db`, aplikasi membuka pool ke `DATABASE_URL`.
  */
 export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetch?: typeof fetch; mailer?: Mailer; photoStore?: PhotoStore } = {}) {
   const now = deps.now ?? (() => new Date());
-  const app = Fastify({
-    logger:
-      env.NODE_ENV === "test"
-        ? false
-        : {
-            level: env.NODE_ENV === "production" ? "info" : "debug",
-            redact: ["req.headers.authorization", "req.headers.cookie", `req.headers["${WEB_SERVER_SECRET_HEADER}"]`],
-          },
-    trustProxy: true,
-    bodyLimit: 1024 * 1024,
-  }).withTypeProvider<ZodTypeProvider>();
+  const app = serverSetup(env);
 
-  app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
+  databaseSetup(app, env, deps.db);
 
-  if (deps.db) {
-    app.decorate("db", deps.db);
-  } else {
-    const { db, pool } = createDb(env.DATABASE_URL, (error) =>
-      app.log.warn({ err: error }, "koneksi database terputus; dibuka ulang saat dibutuhkan"),
-    );
-    app.decorate("db", db);
-    app.addHook("onClose", async () => {
-      await pool.end();
-    });
-  }
-
-  await app.register(swagger, {
-    openapi: {
-      info: {
-        title: "AksesBogor API",
-        version: "0.1.0",
-        description: "API AksesBogor. Dibuat otomatis dari skema Zod di setiap route.",
-      },
-    },
-    transform: jsonSchemaTransform,
-  });
-
-  const allowedOrigins = new Set(env.FRONTEND_ORIGINS);
-  const originAllowed = (origin?: string) =>
-    !origin || allowedOrigins.has(origin) || (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin));
-  await app.register(cors, {
-    credentials: true,
-    origin: (origin, callback) => callback(null, originAllowed(origin)),
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  });
   const visitorKey = createRateLimitKey(env.WEB_SERVER_SECRET);
-  await app.register(rateLimit, {
-    max: 120,
-    timeWindow: "1 minute",
-    keyGenerator: visitorKey,
-    allowList: (request) => request.url === "/healthz",
-  });
+  await appPluginSetup(app, env, visitorKey);
 
-  app.setErrorHandler((error: FastifyError | HttpError, request, reply) => {
-    if (error instanceof HttpError) {
-      return reply.code(error.statusCode).send({ galat: error.code, pesan: error.message });
-    }
-    if (hasZodFastifySchemaValidationErrors(error)) {
-      return reply.code(400).send({ galat: "input_tidak_valid", pesan: "Data yang dikirim tidak sesuai. Periksa lagi isiannya." });
-    }
-    if (error.statusCode === 429) {
-      return reply.code(429).send({ galat: "terlalu_sering", pesan: "Terlalu banyak permintaan. Tunggu sebentar." });
-    }
-    if (error.statusCode && error.statusCode < 500) {
-      return reply.code(error.statusCode).send({ galat: "permintaan_tidak_valid", pesan: "Permintaan tidak bisa diproses." });
-    }
-    request.log.error({ err: error }, "galat tak terduga");
-    return reply.code(500).send({ galat: "server", pesan: "Terjadi kesalahan di server. Coba lagi." });
-  });
-
-  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ galat: "tidak_ditemukan", pesan: "Alamat tidak ditemukan." }));
+  errorHandlerSetup(app);
 
   app.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
   await app.register(healthRoutes);
