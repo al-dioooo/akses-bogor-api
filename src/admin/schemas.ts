@@ -153,3 +153,18 @@ export const saveResult = z.object({
   status,
   downgraded: z.array(z.enum(facilityKind.enumValues)).describe("Fasilitas yang dijawab Tersedia atau Tidak perlu tanpa foto, jadi disimpan sebagai Belum tahu"),
 });
+
+// Skema route tim verifikasi (FR-36, ADR-0035).
+
+export const teamMember = z
+  .object({
+    id: z.uuid(),
+    displayName: z.string(),
+    email: z.email().describe("Hanya terlihat oleh admin"),
+    role: z.enum(["verifikator", "admin"]),
+  })
+  .describe("Anggota tim verifikasi");
+
+export const teamList = z.object({ items: z.array(teamMember) });
+export const teamMemberBody = z.object({ email: z.email().max(254) });
+export const teamMemberParams = z.object({ userId: z.uuid() });
