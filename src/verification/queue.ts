@@ -4,6 +4,7 @@ import { and, asc, count, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-o
 import type { Db } from "../db/client.js";
 import { districts, photos, placeFacilities, places, reportClarifications, reports, users } from "../db/schema.js";
 import { withAllFacilities } from "../domain/facilities.js";
+import { recheckBefore } from "../domain/recheck.js";
 import { computeStatus, type FacilityAnswer } from "../domain/status.js";
 import { HttpError } from "../http/errors.js";
 import { iso } from "../lib/time.js";
@@ -232,13 +233,6 @@ async function currentPlace(db: Db, placeId: string, opts: ReadOptions) {
     photos: published.map((p) => toPhoto(p, opts.photoBaseUrl)),
   };
 }
-
-/** 12 bulan sebelum `now`, sama dengan `needsRecheck` di Detail (FR-38). */
-export const recheckBefore = (now: Date) => {
-  const before = new Date(now);
-  before.setUTCMonth(before.getUTCMonth() - 12);
-  return before;
-};
 
 /** Lokasi yang perlu dicek ulang, terlama dulu, paling banyak 100 (FR-38). */
 export async function listRecheck(db: Db, now: Date) {
