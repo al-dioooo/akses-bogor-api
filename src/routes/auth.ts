@@ -1,14 +1,12 @@
-import { desc, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.js";
+import { cancelCodes, codeWaitSeconds, lockedCode, wrongCode } from "../auth/code.js";
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
 import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";
 import { currentSession, sessionDeadline, toUser } from "../auth/session.js";
-import type { Db } from "../db/client.js";
-import { verifications } from "../db/schema.js";
 import { codeEmail, type Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
@@ -25,36 +23,6 @@ export type AuthRouteOptions = {
 
 const TAG = "Akun";
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
-
-/** Kode email sudah terkirim; berapa lama sampai bisa minta lagi dalam detik, dibulatkan ke atas. */
-const seconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
-
-// Better Auth menyimpan kode email dengan identifier `sign-in-otp-<email>` dan nilai `<hash>:<percobaan>`.
-const codeIdentifier = (address: string) => `sign-in-otp-${address}`;
-
-/**
- * Better Auth baru melapor "terlalu banyak percobaan" pada percobaan keenam. Di sini sisa percobaan dihitung dari baris
- * kode, supaya percobaan salah kelima langsung memberi tahu bahwa kodenya gugur.
- */
-async function wrongCode(db: Db, address: string) {
-  // Better Auth hanya memakai kode terbaru untuk email itu.
-  const [row] = await db
-    .select({ value: verifications.value })
-    .from(verifications)
-    .where(eq(verifications.identifier, codeIdentifier(address)))
-    .orderBy(desc(verifications.createdAt))
-    .limit(1);
-  if (!row) return new HttpError(400, "kode_tidak_berlaku", "Kode ini tidak berlaku lagi. Minta kode baru.");
-  const remaining = CODE_ATTEMPTS - Number(row.value.slice(row.value.lastIndexOf(":") + 1));
-  if (remaining <= 0) {
-    await db.delete(verifications).where(eq(verifications.identifier, codeIdentifier(address)));
-    return lockedCode();
-  }
-  return new HttpError(400, "kode_salah", `Kode salah. Sisa ${remaining} kali percobaan.`);
-}
-
-const lockedCode = () =>
-  new HttpError(400, "kode_terkunci", `Kode salah ${CODE_ATTEMPTS} kali, jadi kode ini tidak bisa dipakai lagi. Minta kode baru.`);
 
 /** Galat Better Auth menjadi `{ galat, pesan }`; galat lain diteruskan ke error handler (500). */
 function authError(error: unknown) {
@@ -138,18 +106,18 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       const { mailer } = opts;
       if (!mailer) throw new HttpError(503, "email_belum_diatur", "Kode email belum bisa dikirim. Masuk dengan Google, atau coba lagi nanti.");
 
-      throwIfLimited(reply, await perEmailPause(request), "kode_terlalu_sering", (wait) => `Tunggu ${wait} detik sebelum meminta kode baru.`, seconds);
+      throwIfLimited(reply, await perEmailPause(request), "kode_terlalu_sering", (wait) => `Tunggu ${wait} detik sebelum meminta kode baru.`, codeWaitSeconds);
       throwIfLimited(
         reply,
         await perEmailHour(request),
         "kode_terlalu_sering",
         (wait) => `Sudah ${CODES_PER_EMAIL_PER_HOUR} kode diminta untuk email ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`,
-        seconds,
+        codeWaitSeconds,
       );
 
       // Kode lama untuk email ini dibatalkan; Better Auth menyimpan kode baru sebagai HMAC dan mengembalikan kodenya.
       const address = request.body.email;
-      await app.db.delete(verifications).where(eq(verifications.identifier, codeIdentifier(address)));
+      await cancelCodes(app.db, address);
       const code = await auth.api.createVerificationOTP({ body: { email: address, type: "sign-in" } });
       try {
         await mailer(codeEmail(address, code));
