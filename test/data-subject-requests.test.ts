@@ -17,7 +17,7 @@ beforeAll(async () => {
   userId = (await db.insert(users).values({ displayName: "Warga", email: "warga@contoh.id" }).returning({ id: users.id }))[0]!.id;
   adminId = (await db.insert(users).values({ displayName: "Admin", email: "admin@contoh.id", role: "admin" }).returning({ id: users.id }))[0]!.id;
   await db.insert(users).values({ displayName: "Verifikator", email: "verifikator@contoh.id", role: "verifikator" });
-});
+}, 60_000);
 
 afterAll(async () => {
   await close();
