@@ -2,7 +2,7 @@ import type { Env } from "../config/env.js";
 import { adminRoutes } from "../routes/admin-route.js";
 import { adminPlaceRoutes } from "../routes/admin-places-route.js";
 import { agentRoutes } from "../routes/agent-route.js";
-import { assistantRoutes } from "../routes/assistant.js";
+import { assistantRoutes } from "../routes/assistant-route.js";
 import { authRoutes } from "../routes/auth-route.js";
 import { districtRoutes } from "../routes/districts-route.js";
 import { healthRoutes } from "../routes/health.js";
