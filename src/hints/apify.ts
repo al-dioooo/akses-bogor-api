@@ -9,6 +9,7 @@ import { parseEnv } from "node:util";
 import { sql } from "drizzle-orm";
 import { FACILITIES_SOURCE_ID, type PlaceCategory } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import { distinctiveWords } from "./match.js";
 
 export const APIFY_ACTOR = "compass/crawler-google-places";
@@ -36,7 +37,7 @@ export async function searchPlan(db: Db, limit?: number): Promise<SearchPlan> {
     SELECT osm_type, osm_id, category, name, ST_Y(location) AS lat, ST_X(location) AS lng
     FROM osm_places WHERE source_id = ${FACILITIES_SOURCE_ID}
     ORDER BY category, name, osm_type, osm_id`);
-  const rows = (result as unknown as { rows: { osm_type: string; osm_id: number | string; category: PlaceCategory; name: string | null; lat: number; lng: number }[] }).rows;
+  const rows = rowsOf<{ osm_type: string; osm_id: number | string; category: PlaceCategory; name: string | null; lat: number; lng: number }>(result);
   const named = rows.filter((r) => r.name);
   const usable = named.filter((r) => distinctiveWords(r.name!).size > 0);
   const byCategory = new Map<PlaceCategory, SearchPlace[]>();

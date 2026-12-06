@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import type { OsmTarget } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import type { GoogleHint, ProviderResult } from "./provider.js";
 import { wibDate } from "./provider.js";
 
@@ -114,7 +115,7 @@ export async function storedHints(db: Db, target: OsmTarget): Promise<StoredHint
   const result = await db.execute(sql`
     SELECT tags->'aksesbogor:google_maps' AS google, tags->'aksesbogor:osm_aksesibilitas' AS osm, tags->>'wheelchair' AS wheelchair
     FROM osm_places WHERE osm_type = ${target.osmType} AND osm_id = ${target.osmId}`);
-  const [row] = (result as unknown as { rows: { google: unknown; osm: unknown; wheelchair: string | null }[] }).rows;
+  const [row] = rowsOf<{ google: unknown; osm: unknown; wheelchair: string | null }>(result);
   if (!row) return [];
   return [storedGoogle(row.google), storedOsm(row.osm, row.wheelchair)].filter((hint): hint is StoredHint => hint !== null);
 }

@@ -3,6 +3,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { osmFeatures, transitRoutes } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { OSM_ATTRIBUTION, OSM_LICENSE, routePassage, type OsmFeatureRow, type TransitRouteRow, type TransitStop } from "./osm.js";
 import { inBatches, insertPassages, replaceSource, type KnowledgeSource } from "./store.js";
 
@@ -13,7 +14,6 @@ type Download = { url: string; retrievedAt: Date; sha256: string };
 
 const geoJson = (geometry: object) => sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(geometry)}), 4326)`;
 const kotaBogor = sql`(SELECT ST_Union(boundary) FROM districts)`;
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /**
  * Mengganti fitur OSM dan rute angkutan dari satu unduhan Overpass. Fitur di luar Kota Bogor dibuang; garis rute

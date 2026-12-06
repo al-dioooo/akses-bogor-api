@@ -3,6 +3,7 @@
 import { and, asc, count, countDistinct, eq, exists, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { districts, photos, placeFacilities, places, reports } from "../db/schema.js";
+import { escapeLike } from "../db/sql.js";
 import { computeStatus } from "../domain/status.js";
 import type { PlaceFilters } from "./schemas.js";
 
@@ -15,7 +16,6 @@ type PhotoRow = { id: string; storageKey: string; altText: string; caption: stri
 
 export const photoUrl = (key: string, base?: string) => (base ? `${base.replace(/\/+$/, "")}/${key.split("/").map(encodeURIComponent).join("/")}` : null);
 export const toPhoto = (p: PhotoRow, base?: string) => ({ id: p.id, url: photoUrl(p.storageKey, base), alt: p.altText, caption: p.caption, tag: p.tag, source: p.source });
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Lokasi yang masih tayang. Dipakai setiap query publik; lokasi yang diturunkan admin hanya terlihat di route admin. */
 export const published = isNull(places.unpublishedAt);

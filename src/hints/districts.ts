@@ -13,6 +13,7 @@
 import { sql } from "drizzle-orm";
 import { FACILITIES_SOURCE_ID, withoutAksesBogorData } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import { storedGoogle, storedOsm } from "./stored.js";
 
 /** Kecamatan dengan tempat ber-keterangan kurang dari ini tidak diberi skor: "Data belum cukup". */
@@ -84,7 +85,6 @@ export function rankAccessibility(counts: readonly Omit<DistrictAccessibility, "
   return [...ranked, ...rest];
 }
 
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 type Row = { district: string; name: string; kind: "aksesbogor" | "osm" | null; ramp: string | null; wheelchair: string | null; google: unknown; osm_note: unknown };
 
 /** Kecamatan paling aksesibel dari database, dengan rincian per sumber dan atribusinya. */

@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
 import { FACILITIES_SOURCE_ID, withoutAksesBogorData, type PlaceCategory } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import { APIFY_ACTOR } from "./apify.js";
 import { markers, nameScore, typeFits } from "./match.js";
 import { optionKey } from "./stored.js";
@@ -203,8 +204,6 @@ export function decide(existing: unknown, value: TagValue, options: { replaceOth
 
 export type ImportedMatch = Match & { decision: Decision; hasAksesBogorData: boolean; value: TagValue };
 export type ImportReport = { matches: ImportedMatch[]; unmatched: Unmatched[]; written: number };
-
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /**
  * Mencocokkan `places` ke `osm_places` dan menulis tag yang `baru` atau `diperbarui`, dalam satu transaksi. Dengan
