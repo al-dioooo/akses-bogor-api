@@ -2,10 +2,9 @@
 // OpenStreetMap, dan hambatan di dekat rute (ADR-0042, ADR-0055). Skema ini juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
 import { osmFeatureKind, placeCategory, placeStatus } from "../db/schema.js";
+import { district, location } from "../http/shapes.js";
 import { line, point } from "../reports/schemas.js";
 import { ACCESSIBLE_PROFILES } from "./valhalla.js";
-
-const location = z.object({ lat: z.number(), lng: z.number() });
 
 export const mapToken = z.object({
   token: z.string().describe("Token Mapbox sementara (tk.) untuk Mapbox GL JS"),
@@ -26,7 +25,7 @@ export const searchResult = z
           name: z.string(),
           category: z.enum(placeCategory.enumValues),
           status: z.enum(placeStatus.enumValues),
-          district: z.object({ slug: z.string(), name: z.string() }),
+          district,
           location,
         }),
       )

@@ -2,6 +2,7 @@
 // juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
 import { prioritySchema } from "../contribute/schemas.js";
+import { verifiedBy } from "../http/shapes.js";
 import { placeCardSchema, routeCardSchema } from "./cards.js";
 
 /** Giliran sebelumnya dari browser; sama untuk agen kontributor dan asisten rute publik. */
@@ -18,7 +19,7 @@ const source = z.discriminatedUnion("type", [
     placeId: z.uuid(),
     name: z.string(),
     lastVerifiedAt: z.iso.datetime(),
-    verifiedBy: z.enum(["tim", "admin"]).describe("`admin`: diterbitkan langsung oleh admin, web tidak menyebutnya terverifikasi (ADR-0051)"),
+    verifiedBy: verifiedBy.describe("`admin`: diterbitkan langsung oleh admin, web tidak menyebutnya terverifikasi (ADR-0051)"),
   }),
   z.object({ type: z.literal("pengetahuan"), citation: z.string(), title: z.string(), url: z.url(), license: z.string(), attribution: z.string().nullable() }),
 ]);

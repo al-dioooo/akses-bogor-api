@@ -1,6 +1,7 @@
 // Skema Zod untuk route Laporkan (FR-20 sampai FR-27). Skema ini juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
 import { facilityAnswer, facilityKind, photoTag, placeCategory, placeStatus, reportKind, reportStatus, unavailableReason } from "../db/schema.js";
+import { district as districtShape } from "../http/shapes.js";
 
 /** Teks satu baris dari pengguna: dipangkas dan tanpa karakter kontrol. */
 export const line = (max: number) =>
@@ -18,7 +19,7 @@ export const point = z
   })
   .describe("Titik pin yang dikonfirmasi pelapor (ADR-0015)");
 
-export const district = z.object({ slug: z.string(), name: z.string() }).describe("Kecamatan hasil hitung dari titik (FR-22)");
+export const district = districtShape.describe("Kecamatan hasil hitung dari titik (FR-22)");
 
 export const locationCheckBody = z.object({
   location: point,

@@ -1,13 +1,12 @@
 // Skema Zod untuk route kelola tempat oleh admin (ADR-0051). Skema ini juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
 import { facilityAnswer, facilityKind, placeCategory, placeStatus, unavailableReason, verificationSource } from "../db/schema.js";
+import { district, location, verifiedBy } from "../http/shapes.js";
 import { photo } from "../places/schemas.js";
 import { facilityInput, line, paragraph, photoInput, point } from "../reports/schemas.js";
 
 const category = z.enum(placeCategory.enumValues);
 const status = z.enum(placeStatus.enumValues);
-const district = z.object({ slug: z.string(), name: z.string() });
-const location = z.object({ lat: z.number(), lng: z.number() });
 
 export const adminPlaceQuery = z.object({
   q: z.string().trim().min(1).max(80).optional().describe("Cari nama tempat, cocok sebagian kata"),
@@ -31,7 +30,7 @@ export const adminPlaceItem = z.object({
   district,
   status,
   summary: z.object({ available: z.number().int(), relevant: z.number().int(), unknown: z.number().int() }),
-  verifiedBy: z.enum(["tim", "admin"]),
+  verifiedBy,
   verificationSource: z.enum(verificationSource.enumValues).describe("`street_view`: diverifikasi dari bukti Street View (ADR-0057)"),
   streetViewImageDate: z.string().nullable().describe("Bulan gambar Street View, `YYYY-MM`"),
   lastVerifiedAt: z.iso.datetime(),
