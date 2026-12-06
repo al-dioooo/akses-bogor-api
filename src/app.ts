@@ -1,4 +1,4 @@
-import { scheduleCleanup } from "./auth/cleanup.js";
+import { backgroundJobSetup } from "./bootstrap/background-job-setup.js";
 import { containerSetup } from "./bootstrap/container-setup.js";
 import { databaseSetup } from "./bootstrap/database-setup.js";
 import { errorHandlerSetup } from "./bootstrap/error-handler-setup.js";
@@ -9,8 +9,6 @@ import type { Env } from "./config/env.js";
 import type { Db } from "./db/client.js";
 import type { Mailer } from "./email/mailer.js";
 import type { PhotoStore } from "./photos/storage.js";
-import { schedulePhotoCleanup } from "./photos/cleanup.js";
-import { scheduleVerificationJobs } from "./verification/jobs.js";
 
 /**
  * `deps` dipakai tes: `db` (PGlite), `now` (jam tetap), `fetch` (Mapbox tiruan), `mailer` (email ditampung), dan
@@ -27,19 +25,7 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
   errorHandlerSetup(app);
 
   await routesSetup(app, env, c);
-  const { now, auth, photoStore, reportEmail } = c;
-  if (env.NODE_ENV !== "test") {
-    const stop = schedulePhotoCleanup(app.db, photoStore, now, app.log);
-    app.addHook("onClose", async () => stop());
-  }
-  if (env.NODE_ENV !== "test") {
-    const stop = scheduleVerificationJobs(app.db, photoStore, reportEmail, now, app.log);
-    app.addHook("onClose", async () => stop());
-  }
-  if (auth && env.NODE_ENV !== "test") {
-    const stop = scheduleCleanup(app.db, now, app.log);
-    app.addHook("onClose", async () => stop());
-  }
+  backgroundJobSetup(app, env, c);
 
   return app;
 }
