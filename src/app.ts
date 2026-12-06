@@ -1,14 +1,12 @@
-import type { FastifyError } from "fastify";
-import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
 import { setupDatabase } from "./bootstrap/database.js";
+import { setupErrorHandler } from "./bootstrap/error-handler.js";
 import { setupPlugins } from "./bootstrap/plugins.js";
 import { createServer } from "./bootstrap/server.js";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db/client.js";
 import { logMailer, resendMailer, type Mailer } from "./email/mailer.js";
-import { HttpError } from "./http/errors.js";
 import { createRateLimitKey } from "./http/rate-limit.js";
 import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit } from "./agent/limits.js";
 import { agentModel } from "./agent/provider.js";
@@ -52,24 +50,7 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
   const visitorKey = createRateLimitKey(env.WEB_SERVER_SECRET);
   await setupPlugins(app, env, visitorKey);
 
-  app.setErrorHandler((error: FastifyError | HttpError, request, reply) => {
-    if (error instanceof HttpError) {
-      return reply.code(error.statusCode).send({ galat: error.code, pesan: error.message });
-    }
-    if (hasZodFastifySchemaValidationErrors(error)) {
-      return reply.code(400).send({ galat: "input_tidak_valid", pesan: "Data yang dikirim tidak sesuai. Periksa lagi isiannya." });
-    }
-    if (error.statusCode === 429) {
-      return reply.code(429).send({ galat: "terlalu_sering", pesan: "Terlalu banyak permintaan. Tunggu sebentar." });
-    }
-    if (error.statusCode && error.statusCode < 500) {
-      return reply.code(error.statusCode).send({ galat: "permintaan_tidak_valid", pesan: "Permintaan tidak bisa diproses." });
-    }
-    request.log.error({ err: error }, "galat tak terduga");
-    return reply.code(500).send({ galat: "server", pesan: "Terjadi kesalahan di server. Coba lagi." });
-  });
-
-  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ galat: "tidak_ditemukan", pesan: "Alamat tidak ditemukan." }));
+  setupErrorHandler(app);
 
   app.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
   await app.register(healthRoutes);
