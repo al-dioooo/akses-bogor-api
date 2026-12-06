@@ -2,14 +2,13 @@ import { scheduleCleanup } from "./auth/cleanup.js";
 import { containerSetup } from "./bootstrap/container-setup.js";
 import { databaseSetup } from "./bootstrap/database-setup.js";
 import { errorHandlerSetup } from "./bootstrap/error-handler-setup.js";
+import { hintRoutesSetup } from "./bootstrap/hint-routes-setup.js";
 import { appPluginSetup } from "./bootstrap/app-plugin-setup.js";
 import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db/client.js";
 import type { Mailer } from "./email/mailer.js";
 import type { PhotoStore } from "./photos/storage.js";
-import { googleHints } from "./hints/google.js";
-import { mapboxHints } from "./hints/mapbox.js";
 import { schedulePhotoCleanup } from "./photos/cleanup.js";
 import { scheduleVerificationJobs } from "./verification/jobs.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -22,7 +21,6 @@ import { healthRoutes } from "./routes/health.js";
 import { mapRoutes } from "./routes/map.js";
 import { meRoutes } from "./routes/me.js";
 import { placeRoutes } from "./routes/places.js";
-import { hintRoutes } from "./routes/hints.js";
 import { reportRoutes } from "./routes/reports.js";
 import { verifierRoutes } from "./routes/verifier.js";
 
@@ -46,15 +44,7 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
   await app.register(districtRoutes, { disabilityData: env.DISABILITY_DATA_ENABLED });
   await app.register(placeRoutes, { photoBaseUrl: env.PHOTO_PUBLIC_URL, now });
   await app.register(mapRoutes, { mapToken: c.mapToken, search: c.search });
-  const { MAPBOX_SECRET_TOKEN: secretToken } = env;
-  // Petunjuk aksesibilitas langsung dari penyedia (ADR-0052): mati bawaan, Google hanya dengan kuncinya sendiri.
-  const hintProviders = env.PROVIDER_HINTS_ENABLED
-    ? [
-        ...(secretToken ? [mapboxHints({ token: secretToken, now, fetch: deps.fetch, perDay: env.PROVIDER_HINTS_MAPBOX_PER_DAY })] : []),
-        ...(env.GOOGLE_MAPS_API_KEY ? [googleHints({ apiKey: env.GOOGLE_MAPS_API_KEY, now, fetch: deps.fetch, perDay: env.PROVIDER_HINTS_GOOGLE_PER_DAY })] : []),
-      ]
-    : [];
-  await app.register(hintRoutes, { providers: hintProviders, stored: env.PROVIDER_HINTS_ENABLED, now });
+  await hintRoutesSetup(app, env, { now, fetch: deps.fetch });
 
   const { auth, mailer, photoStore, reportEmail } = c;
   await app.register(authRoutes, { auth, mailer, googleEnabled: Boolean(env.GOOGLE_CLIENT_ID), now });
