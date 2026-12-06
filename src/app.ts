@@ -1,21 +1,16 @@
-import Fastify, { type FastifyError } from "fastify";
+import type { FastifyError } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
-import {
-  hasZodFastifySchemaValidationErrors,
-  jsonSchemaTransform,
-  serializerCompiler,
-  validatorCompiler,
-  type ZodTypeProvider,
-} from "fastify-type-provider-zod";
+import { hasZodFastifySchemaValidationErrors, jsonSchemaTransform } from "fastify-type-provider-zod";
 import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
+import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
 import { createDb, type Db } from "./db/client.js";
 import { logMailer, resendMailer, type Mailer } from "./email/mailer.js";
 import { HttpError } from "./http/errors.js";
-import { createRateLimitKey, WEB_SERVER_SECRET_HEADER } from "./http/rate-limit.js";
+import { createRateLimitKey } from "./http/rate-limit.js";
 import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit } from "./agent/limits.js";
 import { agentModel } from "./agent/provider.js";
 import { wayFlagsFile } from "./map/accessible-ways.js";
@@ -57,20 +52,7 @@ declare module "fastify" {
  */
 export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetch?: typeof fetch; mailer?: Mailer; photoStore?: PhotoStore } = {}) {
   const now = deps.now ?? (() => new Date());
-  const app = Fastify({
-    logger:
-      env.NODE_ENV === "test"
-        ? false
-        : {
-            level: env.NODE_ENV === "production" ? "info" : "debug",
-            redact: ["req.headers.authorization", "req.headers.cookie", `req.headers["${WEB_SERVER_SECRET_HEADER}"]`],
-          },
-    trustProxy: true,
-    bodyLimit: 1024 * 1024,
-  }).withTypeProvider<ZodTypeProvider>();
-
-  app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
+  const app = serverSetup(env);
 
   if (deps.db) {
     app.decorate("db", deps.db);
