@@ -1,14 +1,13 @@
 // Skema Zod untuk panel verifikator (FR-30 sampai FR-38, ADR-0035 sampai ADR-0037). Juga menjadi API spec.
 import { z } from "zod";
 import { facilityAnswer, facilityKind, photoTag, placeCategory, placeStatus, rejectionReason, reportKind, reportStatus, unavailableReason } from "../db/schema.js";
+import { district, location } from "../http/shapes.js";
 import { photo as publishedPhoto } from "../places/schemas.js";
 import { MAX_BLUR_REGIONS } from "../photos/blur.js";
 import { line, nearbyPlace, paragraph, point } from "../reports/schemas.js";
 import { VERIFIER_REASONS } from "./decide.js";
 
 const category = z.enum(placeCategory.enumValues);
-const district = z.object({ slug: z.string(), name: z.string() });
-const location = z.object({ lat: z.number(), lng: z.number() });
 
 export const reportIdParams = z.object({ id: z.uuid() });
 
