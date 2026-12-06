@@ -1,6 +1,7 @@
 // Pencarian tempat untuk pemilih lokasi di formulir laporan (ADR-0032): Mapbox Search Box `/forward` dipanggil dari
 // server dengan token rahasia, jadi browser tidak pernah menerima token dan Mapbox tidak menerima IP pelapor. Hasilnya
 // hanya menggeser peta dan tidak disimpan (ADR-0016).
+import { wibDate } from "../lib/time.js";
 
 export type SearchPoint = { lat: number; lng: number };
 export type SearchResult = { name: string; address: string | null; location: SearchPoint; kind: string };
@@ -23,9 +24,6 @@ type Feature = {
   geometry?: { coordinates?: [number, number] };
   properties?: { name?: string; full_address?: string; place_formatted?: string; feature_type?: string };
 };
-
-/** Tanggal di WIB (UTC+7), untuk menghitung ulang batas harian tengah malam WIB. */
-const wibDate = (date: Date) => new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 export function mapboxSearch({ token, now, fetch = globalThis.fetch, perDay = SEARCHES_PER_DAY }: Options) {
   let day = "";

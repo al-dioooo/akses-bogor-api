@@ -5,8 +5,8 @@ import { sql } from "drizzle-orm";
 import type { OsmTarget } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
 import { rowsOf } from "../db/sql.js";
+import { wibDate } from "../lib/time.js";
 import type { GoogleHint, ProviderResult } from "./provider.js";
-import { wibDate } from "./provider.js";
 
 type Accessibility = GoogleHint["accessibility"];
 export type StoredGoogleHint = {

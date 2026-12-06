@@ -6,8 +6,8 @@ import type { Db } from "../db/client.js";
 import { places, reportEmails, reports, users } from "../db/schema.js";
 import type { Mailer } from "../email/mailer.js";
 import { clarificationEmail, reportPublishedEmail, reportRejectedEmail } from "../email/report-status.js";
+import { HOUR_MS } from "../lib/time.js";
 
-const HOUR_MS = 60 * 60 * 1000;
 /** Email yang gagal sepanjang ini dibuang. */
 export const EMAIL_RETRY_DAYS = 3;
 

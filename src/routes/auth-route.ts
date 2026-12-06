@@ -11,7 +11,7 @@ import {
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
 import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";
 import { HttpError, errorSchema } from "../http/errors.js";
-import { HOUR_MS } from "../http/rate-limit.js";
+import { HOUR_MS } from "../lib/time.js";
 
 export type AuthRouteOptions = Omit<AuthHandlerOptions, "db">;
 

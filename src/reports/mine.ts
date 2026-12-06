@@ -2,6 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { photoTag, places, rejectionReason, reportKind, reportStatus, reports } from "../db/schema.js";
+import { iso } from "../lib/time.js";
 import { line, paragraph } from "./schemas.js";
 
 export const myReports = z
@@ -54,8 +55,6 @@ export const clarificationBody = z.object({
     .refine((items) => new Set(items.map((p) => p.id)).size === items.length, "Foto tidak boleh dobel")
     .describe("Foto baru yang sudah diunggah akun ini; total foto laporan paling banyak 10"),
 });
-
-const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 
 /** Laporan milik satu akun, terbaru dulu, paling banyak 100 (FR-14). */
 export async function listMyReports(db: Db, userId: string): Promise<z.infer<typeof myReports>> {

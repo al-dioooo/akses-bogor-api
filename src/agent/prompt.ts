@@ -1,7 +1,5 @@
 // Instruksi sistem dan pemeriksaan jawaban agen AksesBogor untuk kontributor (ADR-0043, bagian Aturan jawaban).
-
-/** Tanggal ISO menjadi tanggal kalender WIB, mis. "2026-10-18", supaya model tidak salah hari. */
-const wibDate = (iso: string) => new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+import { wibDate } from "../lib/time.js";
 
 /** Data tempat yang sedang dilihat pengguna, dari place_accessibility, tanpa koordinat. */
 export type ChosenPlace = { id: string; name: string; lastVerifiedAt: string; verifiedBy: "tim" | "admin"; [key: string]: unknown };
@@ -12,7 +10,7 @@ export type ChosenPlace = { id: string; name: string; lastVerifiedAt: string; ve
  */
 export function systemPrompt(place?: ChosenPlace): string {
   const context = place
-    ? `\n\nTempat yang sedang dilihat pengguna, data terverifikasi AksesBogor (hasil place_accessibility):\n${JSON.stringify({ ...place, lastVerifiedAt: wibDate(place.lastVerifiedAt) })}`
+    ? `\n\nTempat yang sedang dilihat pengguna, data terverifikasi AksesBogor (hasil place_accessibility):\n${JSON.stringify({ ...place, lastVerifiedAt: wibDate(new Date(place.lastVerifiedAt)) })}`
     : "";
   return `Anda agen AksesBogor untuk kontributor, yaitu orang yang membantu memetakan aksesibilitas tempat umum di Kota Bogor. Anda membantu mereka menemukan tempat umum (kampus, masjid, halte, rumah sakit) yang belum punya data AksesBogor, terutama di kecamatan yang diprioritaskan, dan menjawab pertanyaan tentang data terverifikasi, regulasi aksesibilitas, aturan AksesBogor, dan cara melapor.${context}
 

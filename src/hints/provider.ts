@@ -1,6 +1,7 @@
 // Bentuk hasil petunjuk per penyedia (ADR-0052). Hasilnya hanya tanda aksesibilitas, nama penyedia, nama tempat di
 // penyedia, jaraknya, dan tautan halaman tempat bila ada. Tidak ada yang disimpan di database, dan modul ini tidak
 // boleh dipakai alat agen atau asisten rute (Product Terms Mapbox §1.5; Google ikut dikeluarkan).
+import { wibDate } from "../lib/time.js";
 import type { HintTarget } from "./match.js";
 
 export type MapboxHint = { provider: "mapbox"; result: "found"; placeName: string; distanceMeters: number; wheelchairAccessible: boolean };
@@ -29,9 +30,6 @@ export class ProviderError extends Error {
 
 /** Pencatat galat penyedia; hanya nama penyedia dan status yang dicatat. */
 export type HintLog = { warn: (fields: { provider: string; status: number | null }, message: string) => void };
-
-/** Tanggal di WIB (UTC+7), supaya batas harian dihitung ulang tengah malam WIB. */
-export const wibDate = (date: Date) => new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /** Batas harian per penyedia, dihitung di memori proses: setiap pencarian ke penyedia berbayar. */
 export function dailyBudget(perDay: number, now: () => Date) {

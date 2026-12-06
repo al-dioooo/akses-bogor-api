@@ -6,10 +6,9 @@ import type { Db } from "../db/client.js";
 import { auditLog, districts, placeFacilities, places, users } from "../db/schema.js";
 import { escapeLike, rowsOf } from "../db/sql.js";
 import { HttpError } from "../http/errors.js";
+import { iso } from "../lib/time.js";
 import { imageMonth, publishedPhotosOf, toPhoto, verifiedBy, type ReadOptions } from "../places/queries.js";
 import type { AdminPlaceQuery } from "./schemas.js";
-
-const iso = (date: Date | null) => (date ? new Date(date).toISOString() : null);
 
 export const placeNotFound = () => new HttpError(404, "lokasi_tidak_ditemukan", "Lokasi ini tidak ditemukan.");
 
