@@ -2,10 +2,10 @@
 // fungsinya. Route API dan adapter model memakai daftar yang sama; larik `tools` format OpenAI dibuat dari skema Zod.
 // Hanya alat di daftar ini yang boleh dipanggil model. Rute jalan kaki dan hambatan di rute tidak pernah menjadi alat.
 import { z } from "zod";
+import { prioritySchema } from "../contribute/schemas.js";
 import { knowledgeKind, placeCategory, placeStatus } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
 import { placeDetail } from "../places/schemas.js";
-import { prioritySchema } from "../routes/districts.js";
 import { cardInput, placeCardSchema, routeCardSchema, showPlaceCard, showRouteCard } from "./cards.js";
 import { findPlace, findPlacesToContribute, kecamatanPriorityTool, placeAccessibility, searchKnowledgeTool, type ToolContext } from "./tools.js";
 

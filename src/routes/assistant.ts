@@ -10,10 +10,10 @@ import { AgentBusyError, type AgentModel } from "../agent/model.js";
 import type { ToolContext } from "../agent/tools.js";
 import type { Auth } from "../auth/auth.js";
 import { currentSession, needsCompletion } from "../auth/session.js";
+import { prioritySchema } from "../contribute/schemas.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
 import { noStore } from "../http/reply.js";
-import { prioritySchema } from "./districts.js";
 
 const TAG = "Asisten rute publik";
 /** Permintaan ke route asisten per akun atau per IP per jam, sama dengan batas route agen (ADR-0042). */
