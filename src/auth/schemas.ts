@@ -1,7 +1,7 @@
 // Skema Zod untuk route masuk dan keluar (FR-10, ADR-0014, ADR-0029). Skema ini juga menjadi API spec
 // (docs/openapi.json).
 import { z } from "zod";
-import { userSchema } from "./session.js";
+import { userSchema } from "./auth-service.js";
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254)).describe("Alamat email");
 export const codeRequest = z.object({ email });

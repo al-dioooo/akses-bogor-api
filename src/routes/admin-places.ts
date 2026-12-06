@@ -15,8 +15,7 @@ import {
   reasonBody,
   saveResult,
 } from "../admin/schemas.js";
-import type { Auth } from "../auth/auth.js";
-import { requireAdmin } from "../auth/session.js";
+import { type Auth, requireAdmin } from "../auth/auth-service.js";
 import { errorSchema } from "../http/errors.js";
 import { configuredAuth, guardedErrors } from "../http/guards.js";
 import { noStore } from "../http/reply.js";

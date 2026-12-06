@@ -7,8 +7,7 @@ import { QUESTIONS_PER_ACCOUNT_PER_DAY, QUESTIONS_PER_VISITOR_PER_DAY, dailyLimi
 import { AgentBusyError, type AgentModel } from "../agent/model.js";
 import { assistantAskBody, assistantAskResponse, assistantStatus } from "../agent/schemas.js";
 import type { ToolContext } from "../agent/tools.js";
-import type { Auth } from "../auth/auth.js";
-import { currentSession, needsCompletion } from "../auth/session.js";
+import { type Auth, currentSession, needsCompletion } from "../auth/auth-service.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
 import { noStore } from "../http/reply.js";

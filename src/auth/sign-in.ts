@@ -4,7 +4,7 @@ import { isAPIError } from "better-auth/api";
 import { HttpError } from "../http/errors.js";
 import { lockedCode } from "./code.js";
 import { CODE_TTL_MINUTES } from "./rules.js";
-import { sessionDeadline, toUser } from "./session.js";
+import { sessionDeadline, toUser } from "./auth-service.js";
 
 /** Galat Better Auth menjadi `{ galat, pesan }`; galat lain diteruskan ke error handler (500). */
 export function authError(error: unknown) {
