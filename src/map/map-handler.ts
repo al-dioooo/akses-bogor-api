@@ -4,7 +4,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import type { Db } from "../db/client.js";
 import { noStore } from "../http/reply.js";
-import { issueMapToken, searchPlaces, type PlaceSearch } from "./map-service.js";
+import { placesNamed } from "../places/queries.js";
+import { issueMapToken, searchMapbox, type PlaceSearch } from "./map-service.js";
 import type { searchBody } from "./schemas.js";
 import type { MapToken } from "./token.js";
 
@@ -27,8 +28,9 @@ export function createMapTokenHandler(opts: MapHandlerOptions) {
 export function createSearchHandler(opts: MapHandlerOptions) {
   return async function searchHandler(request: FastifyRequest<{ Body: z.infer<typeof searchBody> }>, reply: FastifyReply) {
     const { q, near } = request.body;
-    const found = await searchPlaces(opts.db, opts.search, q, near, request.log);
+    const results = await searchMapbox(opts.search, q, near, request.log);
     noStore(reply);
-    return found;
+    // Lokasi AksesBogor bernama mirip ditampilkan sebelum hasil Mapbox.
+    return { places: await placesNamed(opts.db, q), results };
   };
 }

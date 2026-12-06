@@ -1,9 +1,7 @@
 // Lapisan service Peta (ADR-0060): token Mapbox sementara untuk browser (ADR-0016) dan pencarian tempat untuk pemilih
 // lokasi (ADR-0032), dengan galat penyedia yang diterjemahkan menjadi `{ galat, pesan }`.
 import type { FastifyBaseLogger } from "fastify";
-import type { Db } from "../db/client.js";
 import { HttpError } from "../http/errors.js";
-import { placesNamed } from "../places/queries.js";
 import { SearchQuotaError, type SearchPoint, type SearchResult } from "./search.js";
 import type { MapToken } from "./token.js";
 
@@ -20,8 +18,8 @@ export async function issueMapToken(source: (() => Promise<MapToken>) | undefine
 
 export type PlaceSearch = (query: string, near?: SearchPoint) => Promise<SearchResult[]>;
 
-/** Lokasi AksesBogor bernama mirip, lalu hasil Mapbox Search Box. Kuota harian habis menjadi 503 `pencarian_penuh`. */
-export async function searchPlaces(db: Db, search: PlaceSearch | undefined, q: string, near: SearchPoint | undefined, log: FastifyBaseLogger) {
+/** Hasil Mapbox Search Box di sekitar Kota Bogor. Kuota harian habis menjadi 503 `pencarian_penuh`. */
+export async function searchMapbox(search: PlaceSearch | undefined, q: string, near: SearchPoint | undefined, log: FastifyBaseLogger) {
   if (!search) throw new HttpError(503, "pencarian_belum_diatur", "Pencarian tempat belum diatur di server. Geser peta atau pakai lokasi Anda.");
   let results: SearchResult[];
   try {
@@ -33,5 +31,5 @@ export async function searchPlaces(db: Db, search: PlaceSearch | undefined, q: s
     log.warn({ err: error }, "pencarian Mapbox gagal");
     throw new HttpError(502, "pencarian_gagal", "Pencarian tempat sedang gangguan. Coba lagi, atau geser peta.");
   }
-  return { places: await placesNamed(db, q), results };
+  return results;
 }
