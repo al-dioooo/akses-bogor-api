@@ -6,7 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { audit, type Actor } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { photos, places } from "../db/schema.js";
-import { FACILITIES, type Answer, type Facility, type Reason } from "../domain/status.js";
+import { EVIDENCE_TAG, NEEDS_PHOTO, withAllFacilities } from "../domain/facilities.js";
+import type { Answer, Facility, Reason } from "../domain/status.js";
 import { HttpError } from "../http/errors.js";
 import type { PhotoStore } from "../photos/storage.js";
 import type { ReportBody } from "../reports/schemas.js";
@@ -17,11 +18,6 @@ import { placeNotFound } from "./places.js";
 type PhotoTag = (typeof photos.tag.enumValues)[number];
 type Log = { warn: (obj: object, msg: string) => void };
 
-/** Tag foto yang menjadi bukti setiap fasilitas (Panduan Verifikasi bagian 5, ADR-0023). */
-export const EVIDENCE_TAG: Record<Facility, PhotoTag> = { ramp: "pintu_masuk", toilet_difabel: "toilet_difabel", guiding_block: "guiding_block", lift: "lift" };
-/** Jawaban yang harus terlihat di foto (Panduan Verifikasi bagian 2). */
-const NEEDS_PHOTO: readonly Answer[] = ["tersedia", "tidak_perlu"];
-
 export type FacilityAnswer = { facility: Facility; answer: Answer; reason?: Reason | null; note?: string | null };
 
 /**
@@ -30,10 +26,9 @@ export type FacilityAnswer = { facility: Facility; answer: Answer; reason?: Reas
  */
 export function directAnswers(items: readonly FacilityAnswer[], tags: Iterable<PhotoTag>) {
   const shown = new Set(tags);
-  const final: FinalFacility[] = FACILITIES.map((facility) => {
-    const item = items.find((f) => f.facility === facility) ?? { facility, answer: "belum_tahu" as const };
-    const proven = !NEEDS_PHOTO.includes(item.answer) || shown.has(EVIDENCE_TAG[facility]);
-    return { facility, answer: item.answer, reason: item.reason ?? null, note: item.note ?? null, evidence: proven ? "terbukti" : "tanpa_bukti" };
+  const final: FinalFacility[] = withAllFacilities(items).map((item) => {
+    const proven = !NEEDS_PHOTO.includes(item.answer) || shown.has(EVIDENCE_TAG[item.facility]);
+    return { ...item, evidence: proven ? "terbukti" : "tanpa_bukti" };
   });
   return { final, downgraded: final.filter((f) => f.evidence === "tanpa_bukti").map((f) => f.facility) };
 }

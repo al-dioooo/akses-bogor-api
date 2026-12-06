@@ -4,6 +4,7 @@ import { and, asc, count, countDistinct, eq, exists, ilike, inArray, isNotNull, 
 import type { Db } from "../db/client.js";
 import { districts, photos, placeFacilities, places, reports } from "../db/schema.js";
 import { escapeLike } from "../db/sql.js";
+import { recheckBefore } from "../domain/recheck.js";
 import { computeStatus } from "../domain/status.js";
 import type { PlaceFilters } from "./schemas.js";
 
@@ -148,8 +149,6 @@ export async function getPlace(db: Db, id: string, now: Date, opts: ReadOptions 
       .orderBy(asc(placeFacilities.facility)),
     publishedPhotosOf(db, [id]),
   ]);
-  const recheckBefore = new Date(now);
-  recheckBefore.setUTCMonth(recheckBefore.getUTCMonth() - 12);
   return {
     ...toSummary(row),
     landmark: row.landmark,
@@ -157,7 +156,7 @@ export async function getPlace(db: Db, id: string, now: Date, opts: ReadOptions 
     facilities,
     because: computeStatus(facilities).because.map(({ facility, answer, reason }) => ({ facility, answer, reason: reason ?? null })),
     photos: placePhotos.map((p) => toPhoto(p, opts.photoBaseUrl)),
-    needsRecheck: row.lastVerifiedAt < recheckBefore,
+    needsRecheck: row.lastVerifiedAt < recheckBefore(now),
     version: row.updatedAt.toISOString(),
   };
 }

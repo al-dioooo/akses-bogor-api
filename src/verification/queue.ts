@@ -3,7 +3,9 @@
 import { and, asc, count, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { districts, photos, placeFacilities, places, reportClarifications, reports, users } from "../db/schema.js";
-import { computeStatus, FACILITIES, type FacilityAnswer } from "../domain/status.js";
+import { withAllFacilities } from "../domain/facilities.js";
+import { recheckBefore } from "../domain/recheck.js";
+import { computeStatus, type FacilityAnswer } from "../domain/status.js";
 import { HttpError } from "../http/errors.js";
 import { iso } from "../lib/time.js";
 import { publishedPhotosOf, toPhoto, type ReadOptions } from "../places/queries.js";
@@ -18,13 +20,6 @@ export type Submission = {
   description: string | null;
   facilities: (FacilityAnswer & { note: string | null })[];
 };
-
-/** Jawaban urut ramp, toilet, guiding block, lift; yang tidak ada dianggap Belum tahu. */
-export const orderedFacilities = (items: readonly (FacilityAnswer & { note?: string | null })[]) =>
-  FACILITIES.map((facility) => {
-    const found = items.find((f) => f.facility === facility);
-    return { facility, answer: found?.answer ?? "belum_tahu", reason: found?.reason ?? null, note: found?.note ?? null };
-  });
 
 const preview = (items: readonly FacilityAnswer[]) => {
   const { status, available, relevant, unknown } = computeStatus(items);
@@ -169,7 +164,7 @@ export async function getReview(db: Db, viewerId: string, id: string, opts: Read
     row.placeId ? currentPlace(db, row.placeId, opts) : null,
     nearbyPlaces(db, point, submission.name, row.placeId ?? undefined),
   ]);
-  const facilities = orderedFacilities(submission.facilities);
+  const facilities = withAllFacilities(submission.facilities);
 
   return {
     id: row.id,
@@ -222,7 +217,7 @@ async function currentPlace(db: Db, placeId: string, opts: ReadOptions) {
       .where(eq(placeFacilities.placeId, placeId)),
     publishedPhotosOf(db, [placeId]),
   ]);
-  const facilities = orderedFacilities(answers);
+  const facilities = withAllFacilities(answers);
   return {
     id: row.id,
     version: iso(row.updatedAt),
@@ -238,13 +233,6 @@ async function currentPlace(db: Db, placeId: string, opts: ReadOptions) {
     photos: published.map((p) => toPhoto(p, opts.photoBaseUrl)),
   };
 }
-
-/** 12 bulan sebelum `now`, sama dengan `needsRecheck` di Detail (FR-38). */
-export const recheckBefore = (now: Date) => {
-  const before = new Date(now);
-  before.setUTCMonth(before.getUTCMonth() - 12);
-  return before;
-};
 
 /** Lokasi yang perlu dicek ulang, terlama dulu, paling banyak 100 (FR-38). */
 export async function listRecheck(db: Db, now: Date) {
