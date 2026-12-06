@@ -3,10 +3,11 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.js";
-import { cancelCodes, codeWaitSeconds, lockedCode, wrongCode } from "../auth/code.js";
+import { cancelCodes, codeWaitSeconds, wrongCode } from "../auth/code.js";
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
 import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";
-import { currentSession, sessionDeadline, toUser } from "../auth/session.js";
+import { currentSession } from "../auth/session.js";
+import { authError, googleEmailVerified, signedInResponse, unverifiedGoogleEmail } from "../auth/sign-in.js";
 import { codeEmail, type Mailer } from "../email/mailer.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
@@ -23,40 +24,6 @@ export type AuthRouteOptions = {
 
 const TAG = "Akun";
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
-
-/** Galat Better Auth menjadi `{ galat, pesan }`; galat lain diteruskan ke error handler (500). */
-function authError(error: unknown) {
-  if (!isAPIError(error)) return error;
-  switch (error.body?.code) {
-    case "OTP_EXPIRED":
-      return new HttpError(400, "kode_kedaluwarsa", `Kode sudah lewat ${CODE_TTL_MINUTES} menit. Minta kode baru.`);
-    case "TOO_MANY_ATTEMPTS":
-      return lockedCode();
-    case "INVALID_TOKEN":
-      return new HttpError(401, "google_tidak_valid", "Masuk dengan Google gagal. Coba lagi, atau masuk dengan kode email.");
-    case "EMAIL_NOT_VERIFIED":
-      return unverifiedGoogleEmail();
-    default:
-      return error;
-  }
-}
-
-const unverifiedGoogleEmail = () =>
-  new HttpError(403, "email_google_belum_terverifikasi", "Email akun Google ini belum terverifikasi. Masuk dengan kode email.");
-
-/**
- * Better Auth menerima ID token Google dengan `email_verified: false` dan bisa menggabungkannya ke akun lain. ADR-0029
- * hanya menerima email terverifikasi, jadi klaimnya dibaca dulu di sini. Tanda tangannya diperiksa Better Auth
- * sesudahnya, sehingga token palsu tetap ditolak.
- */
-function googleEmailVerified(idToken: string) {
-  try {
-    const payload = JSON.parse(Buffer.from(idToken.split(".")[1] ?? "", "base64url").toString("utf8")) as { email_verified?: unknown };
-    return payload.email_verified === true;
-  } catch {
-    return false;
-  }
-}
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, opts) => {
   const ready = () => configuredAuth(opts.auth);
@@ -81,13 +48,6 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
     errorResponseBuilder: (_request: FastifyRequest, context: { ttl: number }) =>
       new HttpError(429, "terlalu_sering", `Terlalu banyak ${what} dari jaringan ini. Coba lagi dalam ${Math.ceil(context.ttl / 60_000)} menit.`),
   });
-
-  /** Hasil masuk Better Auth menjadi respons route: token bertanda tangan dari plugin bearer. */
-  async function signedInResponse(result: { headers: Headers; response: object }) {
-    const token = result.headers.get("set-auth-token");
-    if (!token || !("user" in result.response)) throw new Error("Better Auth tidak mengembalikan sesi");
-    return { token, expiresAt: sessionDeadline(opts.now()).toISOString(), user: toUser(result.response.user as Parameters<typeof toUser>[0]) };
-  }
 
   app.post(
     "/auth/code",
@@ -145,7 +105,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       const auth = ready();
       const { email: address, code } = request.body;
       try {
-        return await signedInResponse(await auth.api.signInEmailOTP({ body: { email: address, otp: code }, returnHeaders: true }));
+        return await signedInResponse(await auth.api.signInEmailOTP({ body: { email: address, otp: code }, returnHeaders: true }), opts.now());
       } catch (error) {
         if (isAPIError(error) && error.body?.code === "INVALID_OTP") throw await wrongCode(app.db, address);
         throw authError(error);
@@ -173,6 +133,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRouteOptions> = async (app, o
       try {
         return await signedInResponse(
           await auth.api.signInSocial({ body: { provider: "google", idToken: { token: request.body.idToken } }, returnHeaders: true }),
+          opts.now(),
         );
       } catch (error) {
         throw authError(error);
