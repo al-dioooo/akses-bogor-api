@@ -2,15 +2,14 @@ import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Auth } from "../auth/auth.js";
 import { requireVerifier } from "../auth/session.js";
-import { HttpError, errorSchema } from "../http/errors.js";
+import { errorSchema } from "../http/errors.js";
 import { configuredAuth, guardedErrors } from "../http/guards.js";
 import { noStore } from "../http/reply.js";
-import { blurPhoto } from "../photos/blur.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { rejectReport, requestClarification } from "../verification/decide.js";
 import { sendReportEmails, type EmailOptions } from "../verification/emails.js";
 import { publishReport } from "../verification/publish.js";
-import { moderatePhoto, photoForReview } from "../verification/photos.js";
+import { moderatePhoto, reviewPhotoFile } from "../verification/photos.js";
 import { getReview, listQueue, listRecheck } from "../verification/queue.js";
 import { clarifyBody, decision, moderationBody, photoIdParams, publishBody, rejectBody, photoVersionQuery, queue, queueQuery, recheckList, reportIdParams, reportPhotoParams, review, reviewPhoto } from "../verification/schemas.js";
 
@@ -96,16 +95,7 @@ export const verifierRoutes: FastifyPluginAsyncZod<VerifierRouteOptions> = async
     },
     async (request, reply) => {
       const user = await verifier(request);
-      if (!opts.store) throw new HttpError(503, "foto_belum_diatur", "Penyimpanan foto belum diatur di server.");
-      const photo = await photoForReview(app.db, user.id, request.params.id);
-      let data: Uint8Array;
-      try {
-        data = await opts.store.get(photo.storageKey);
-      } catch (error) {
-        request.log.warn({ err: error }, "foto laporan gagal dibaca");
-        throw new HttpError(502, "foto_gagal_dibaca", "Foto gagal dibaca dari penyimpanan. Coba lagi.");
-      }
-      if (request.query.versi === "kabur" && photo.blur.length > 0) data = (await blurPhoto(data, photo.blur)).data;
+      const data = await reviewPhotoFile(app.db, opts.store, user.id, request.params.id, request.query.versi, request.log);
       // Berkas biner tanpa skema 200, jadi Fastify mengirimnya apa adanya; tipe reply hanya mengenal skema galat.
       return reply.header("cache-control", "private, no-store").type("image/webp").send(Buffer.from(data) as never);
     },
