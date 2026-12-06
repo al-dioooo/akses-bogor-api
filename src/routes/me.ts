@@ -3,7 +3,7 @@ import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { type Auth, needsCompletion, requireSession, toUser, userSchema } from "../auth/auth-service.js";
-import { deleteAccount } from "../auth/delete-account.js";
+import { deleteAccount } from "../auth/account-service.js";
 import { PRIVACY_POLICY_VERSION } from "../auth/rules.js";
 import { users } from "../db/schema.js";
 import { accountDeletedEmail, type Mailer } from "../email/mailer.js";

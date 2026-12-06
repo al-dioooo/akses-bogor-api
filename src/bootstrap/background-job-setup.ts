@@ -1,4 +1,4 @@
-import { scheduleCleanup } from "../auth/cleanup.js";
+import { scheduleCleanup } from "../auth/account-service.js";
 import type { Env } from "../config/env.js";
 import { schedulePhotoCleanup } from "../photos/cleanup.js";
 import { scheduleVerificationJobs } from "../verification/jobs.js";
