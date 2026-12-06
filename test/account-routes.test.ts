@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import type { PGlite } from "@electric-sql/pglite";
 import { buildApp } from "../src/app.js";
-import { cleanUpAccounts } from "../src/auth/cleanup.js";
+import { cleanUpAccounts } from "../src/auth/account-service.js";
 import { PRIVACY_POLICY_VERSION } from "../src/auth/rules.js";
 import { loadEnv } from "../src/config/env.js";
 import type { Db } from "../src/db/client.js";
