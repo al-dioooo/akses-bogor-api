@@ -79,7 +79,7 @@ erDiagram
 | `disability_counts` | Jumlah penyandang disabilitas terdaftar di Dinas Sosial per kecamatan, tahun, dan jenis, dari Open Data Kota Bogor; label asli sumber hanya untuk sitasi | ADR-0043 |
 | `osm_places` | Kampus, masjid, halte, dan rumah sakit di Kota Bogor dari OpenStreetMap, dengan kecamatannya; tempat tanpa lokasi AksesBogor berkategori sama dalam 50 m dihitung sebagai belum punya data; data ODbL | ADR-0004, ADR-0043 |
 
-Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi, dan pengubah di log audit menjadi kosong (`ON DELETE SET NULL`); penghapusan laporan yang belum terbit beserta klarifikasi, foto, dan antrean emailnya dijalankan `src/auth/delete-account.ts` dalam satu transaksi (ADR-0024). Klarifikasi pada laporan yang sudah terbit tetap tersimpan tanpa nama pelapor dan hanya dilihat verifikator.
+Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi, dan pengubah di log audit menjadi kosong (`ON DELETE SET NULL`); penghapusan laporan yang belum terbit beserta klarifikasi, foto, dan antrean emailnya dijalankan `deleteAccount` di `src/auth/account-service.ts` dalam satu transaksi (ADR-0024). Klarifikasi pada laporan yang sudah terbit tetap tersimpan tanpa nama pelapor dan hanya dilihat verifikator.
 
 ## Struktur Folder
 
@@ -95,7 +95,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/reports` | Query dan skema laporan: Laporan saya, cek kecamatan dan lokasi mirip |
 | `src/photos` | Pemeriksaan dan pemrosesan foto (sharp), penyimpanan R2 atau folder lokal, dan pembersihan berkas (ADR-0031) |
 | `src/map` | Token Mapbox sementara untuk browser (ADR-0016), pencarian tempat lewat Search Box (ADR-0032), rute jalan kaki lewat Directions dengan hambatan OSM di dekatnya, hanya untuk browser pengguna (ADR-0042), dan skema Zod route Peta dan rute (`schemas.ts`) |
-| `src/auth` | Konfigurasi Better Auth, pemeriksaan sesi, aturan akun, kode masuk lewat email (`code.ts`), galat masuk dan klaim email Google (`sign-in.ts`), dan skema Zod route masuk (`schemas.ts`) (ADR-0029) |
+| `src/auth` | Akun (ADR-0029) dalam lapisan handler dan service (ADR-0060): handler HTTP route masuk dan keluar (`auth-handler.ts`), konfigurasi Better Auth dan pemeriksaan sesi (`auth-service.ts`), kode masuk lewat email, masuk dengan Google, dan keluar (`sign-in-service.ts`), hapus akun dan pembersihan berkala (`account-service.ts`), aturan akun (`rules.ts`), dan skema Zod route masuk (`schemas.ts`) |
 | `src/email` | Isi email dan pengirim Resend atau log (ADR-0030) |
 | `src/admin` | Peran akun: tim verifikasi, memberi dan mencabut peran (ADR-0035) |
 | `src/audit` | Penulis log audit dan pembanding nilai sebelum dan sesudah (ADR-0038) |
@@ -103,7 +103,7 @@ Saat akun dihapus, `reporter_id` di laporan, `reviewer_id`, penanya klarifikasi,
 | `src/knowledge` | Basis pengetahuan agen rute: pengolah data OSM, regulasi, dan dokumen, penulisan per sumber, dan retrieval full-text (ADR-0042) |
 | `src/contribute` | Data untuk kontributor: jumlah disabilitas terdaftar, tempat umum OSM tanpa data AksesBogor, prioritas kecamatan, dan batas kecamatan untuk peta (ADR-0043), dengan skema Zod route kecamatan (`schemas.ts`) |
 | `src/agent` | Alat untuk model agen kontributor dan asisten rute publik, daftar alat dengan larik `tools` format OpenAI, adapter Claude API dan OpenRouter, putaran agen untuk `POST /agent/ask` dan `POST /route-assistant/ask`, instruksi sistem, pemeriksaan jawaban, batas harian, dan skema Zod route agen dan asisten (`schemas.ts`) (ADR-0042, ADR-0043, ADR-0047, ADR-0050) |
-| `src/routes` | Route Fastify, satu berkas per kelompok |
+| `src/routes` | Route Fastify, satu berkas per kelompok. Route yang sudah memakai lapisan route, handler, dan service (ADR-0060) bernama `<domain>-route.ts`, mis. `auth-route.ts` |
 | `scripts` | Skrip pendukung, mis. pembuat `docs/openapi.json`, dan pengambil data basis pengetahuan di `scripts/pengetahuan/` |
 | `test` | Tes Vitest dengan `app.inject`; tes database memakai PGlite + PostGIS di dalam proses |
 | `docs` | Diagram ini dan API spec |
