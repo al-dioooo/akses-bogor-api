@@ -5,6 +5,7 @@ import type { Db } from "../db/client.js";
 import { districts, photos, placeFacilities, places, reportClarifications, reports, users } from "../db/schema.js";
 import { computeStatus, FACILITIES, type FacilityAnswer } from "../domain/status.js";
 import { HttpError } from "../http/errors.js";
+import { iso } from "../lib/time.js";
 import { publishedPhotosOf, toPhoto, type ReadOptions } from "../places/queries.js";
 import { nearbyPlaces } from "../reports/location.js";
 
@@ -17,9 +18,6 @@ export type Submission = {
   description: string | null;
   facilities: (FacilityAnswer & { note: string | null })[];
 };
-
-const iso = (value: Date) => new Date(value).toISOString();
-const isoOrNull = (value: Date | null) => (value ? iso(value) : null);
 
 /** Jawaban urut ramp, toilet, guiding block, lift; yang tidak ada dianggap Belum tahu. */
 export const orderedFacilities = (items: readonly (FacilityAnswer & { note?: string | null })[]) =>
@@ -98,7 +96,7 @@ export async function listQueue(db: Db, viewerId: string, status: "menunggu" | "
         photos: r.photos,
         submittedAt: iso(r.submittedAt),
         answered: r.answered,
-        clarificationDueAt: isoOrNull(r.clarificationDueAt),
+        clarificationDueAt: iso(r.clarificationDueAt),
         worsens: worsens(r.placeId, submission),
       };
     }),
@@ -178,7 +176,7 @@ export async function getReview(db: Db, viewerId: string, id: string, opts: Read
     kind: row.kind,
     status: row.status,
     submittedAt: iso(row.submittedAt),
-    decidedAt: isoOrNull(row.decidedAt),
+    decidedAt: iso(row.decidedAt),
     rejectionReason: row.rejectionReason,
     reporterName: row.reporterName,
     reviewerNote: row.reviewerNote,
@@ -193,7 +191,7 @@ export async function getReview(db: Db, viewerId: string, id: string, opts: Read
       status: preview(facilities),
     },
     photos: reportPhotos.map(({ moderation, blur, ...p }) => ({ ...p, hidden: moderation === "disembunyikan", blur: blur ?? [] })),
-    clarifications: clarifications.map((c) => ({ ...c, askedAt: iso(c.askedAt), dueAt: iso(c.dueAt), answeredAt: isoOrNull(c.answeredAt) })),
+    clarifications: clarifications.map((c) => ({ ...c, askedAt: iso(c.askedAt), dueAt: iso(c.dueAt), answeredAt: iso(c.answeredAt) })),
     place,
     nearby,
   };
