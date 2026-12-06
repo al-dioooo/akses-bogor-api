@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { deleteAccount } from "../src/auth/delete-account.js";
+import { deleteAccount } from "../src/auth/auth-service.js";
 import type { Db } from "../src/db/client.js";
 import { photoDeletions, photos, reports, users } from "../src/db/schema.js";
 import { cleanUpPhotos } from "../src/photos/cleanup.js";
