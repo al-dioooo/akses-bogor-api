@@ -1,12 +1,10 @@
 // Instruksi sistem dan pemeriksaan jawaban asisten rute publik (ADR-0050, bagian Aturan kejujuran). Model hanya diberi
 // tahu apakah titik awal pengunjung sudah ada, tidak pernah nilainya.
+import { wibDate } from "../lib/time.js";
 import type { AgentProfile, Seen } from "./ask.js";
 import { ASSISTANT_TOOLS } from "./assistant-registry.js";
 import { guardRouteClaims, type ChosenPlace } from "./prompt.js";
 import type { ToolContext } from "./tools.js";
-
-/** Tanggal ISO menjadi tanggal kalender WIB, mis. "2026-10-18". */
-const wibDate = (iso: string) => new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /**
  * Instruksi sistem untuk siapa pun yang bertanya rute, termasuk pengunjung tanpa akun. `place` diisi bila pengunjung
@@ -14,7 +12,7 @@ const wibDate = (iso: string) => new Date(new Date(iso).getTime() + 7 * 60 * 60 
  */
 export function assistantPrompt(place?: ChosenPlace, ctx?: ToolContext): string {
   const chosen = place
-    ? `\n\nLokasi yang dipilih pengunjung (hasil place_accessibility):\n${JSON.stringify({ ...place, lastVerifiedAt: wibDate(place.lastVerifiedAt) })}`
+    ? `\n\nLokasi yang dipilih pengunjung (hasil place_accessibility):\n${JSON.stringify({ ...place, lastVerifiedAt: wibDate(new Date(place.lastVerifiedAt)) })}`
     : "";
   const start = ctx?.position ? "sudah dipilih (nearby_places bisa dipakai)" : "belum dipilih";
   return `Anda asisten rute AksesBogor untuk siapa pun di Kota Bogor. Anda membantu orang menemukan lokasi di database AksesBogor (kampus, masjid, halte, rumah sakit), menyampaikan data aksesibilitasnya, dan menampilkan kartu rute jalan kaki.${chosen}

@@ -34,9 +34,6 @@ export function createRateLimitKey(webServerSecret?: string) {
   };
 }
 
-/** Jendela rate limit per jam untuk `app.createRateLimit`, dalam milidetik. */
-export const HOUR_MS = 60 * 60 * 1000;
-
 /** Hasil satu pemeriksaan dari fungsi buatan `app.createRateLimit`. */
 type LimitResult = { isAllowed: true } | { isAllowed: false; isExceeded: boolean; ttl: number };
 

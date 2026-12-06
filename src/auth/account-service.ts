@@ -6,6 +6,7 @@ import type { Db } from "../db/client.js";
 import { photoDeletions, photos, reports, sessions, users, verifications } from "../db/schema.js";
 import { accountDeletedEmail, type Mailer } from "../email/mailer.js";
 import { HttpError } from "../http/errors.js";
+import { HOUR_MS } from "../lib/time.js";
 import { needsCompletion, toUser } from "./auth-service.js";
 import { INCOMPLETE_ACCOUNT_HOURS, PRIVACY_POLICY_VERSION, SESSION_MAX_DAYS } from "./rules.js";
 import { codeIdentifier } from "./sign-in-service.js";
@@ -90,8 +91,6 @@ export async function deleteAccount(db: Db, userId: string): Promise<{ email: st
     return { email: user.email };
   });
 }
-
-const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Pembersihan berkala (ADR-0029): akun yang tidak dilengkapi dalam 24 jam, sesi yang kedaluwarsa atau lebih dari 90

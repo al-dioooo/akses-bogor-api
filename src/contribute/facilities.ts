@@ -5,6 +5,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import type { placeCategory } from "../db/schema.js";
+import { escapeLike, rowsOf } from "../db/sql.js";
 import { KOTA_BOGOR_RELATION, OSM_ATTRIBUTION, OSM_LICENSE, type OverpassElement } from "../knowledge/osm.js";
 import { inBatches, replaceSource } from "../knowledge/store.js";
 
@@ -51,8 +52,6 @@ export function parseFacilities(body: { elements?: OverpassElement[] }): Facilit
   }
   return rows;
 }
-
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /**
  * Mengganti tempat OSM dari satu unduhan Overpass. Kecamatan dihitung dari batas ADR-0034; tempat di luar keenam
@@ -167,7 +166,6 @@ export type Candidate = {
   wheelchair: string | null;
 };
 
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 const anyOf = (column: SQL, values?: readonly string[]) => (values?.length ? sql`AND ${column} IN (${sql.join(values.map((v) => sql`${v}`), sql`, `)})` : sql``);
 
 /**

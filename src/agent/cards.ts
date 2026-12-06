@@ -5,10 +5,10 @@ import { z } from "zod";
 import { getOsmPlace } from "../contribute/facilities.js";
 import { placeCategory, placeStatus } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { district, location, verifiedBy } from "../http/shapes.js";
 import { getPlace } from "../places/queries.js";
 import type { ToolContext } from "./tools.js";
 
-const district = z.object({ slug: z.string(), name: z.string() });
 const aksesBogorTarget = z.object({ kind: z.literal("aksesbogor"), placeId: z.uuid() });
 const osmTarget = z.object({ kind: z.literal("osm"), osmType: z.enum(["node", "way", "relation"]), osmId: z.number().int() });
 export const cardTarget = z.discriminatedUnion("kind", [aksesBogorTarget, osmTarget]);
@@ -23,7 +23,7 @@ export const placeCardSchema = z.union([
     district,
     status: z.enum(placeStatus.enumValues),
     lastVerifiedAt: z.iso.datetime(),
-    verifiedBy: z.enum(["tim", "admin"]).describe("`admin`: diterbitkan langsung oleh admin, tanpa pemeriksaan orang kedua (ADR-0051)"),
+    verifiedBy: verifiedBy.describe("`admin`: diterbitkan langsung oleh admin, tanpa pemeriksaan orang kedua (ADR-0051)"),
   }),
   z.object({
     type: z.literal("tempat"),
@@ -31,7 +31,7 @@ export const placeCardSchema = z.union([
     name: z.string().nullable(),
     category: z.enum(placeCategory.enumValues),
     district,
-    location: z.object({ lat: z.number(), lng: z.number() }),
+    location,
     osmUrl: z.url(),
     attribution: z.string(),
   }),

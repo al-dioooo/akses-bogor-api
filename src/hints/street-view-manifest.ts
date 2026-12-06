@@ -3,6 +3,7 @@
 // penilaian ADR-0057 diperiksa di sini, sebelum transaksi dibuka.
 import { z } from "zod";
 import { facilityAnswer, placeCategory, unavailableReason } from "../db/schema.js";
+import { EVIDENCE_TAG, NEEDS_PHOTO } from "../domain/facilities.js";
 import { FACILITIES, type Answer, type Facility, type Reason } from "../domain/status.js";
 
 /** Gambar sebelum bulan ini diambil tetapi bukan bukti (ADR-0057). */
@@ -98,8 +99,8 @@ export function judgementProblems(r: SettledRecord): string[] {
     if (item.answer !== "tidak_tersedia" && item.reason) problems.push(`${name}: reason hanya untuk tidak_tersedia`);
   }
   const tags = new Set(r.photos.map((p) => p.tag));
-  if (["tersedia", "tidak_perlu"].includes(f.ramp.answer) && !tags.has("pintu_masuk")) problems.push("ramp tersedia atau tidak_perlu butuh foto bertag pintu_masuk");
-  if (["tersedia", "tidak_perlu"].includes(f.guiding_block.answer) && !tags.has("guiding_block")) problems.push("guiding_block tersedia atau tidak_perlu butuh foto bertag guiding_block");
+  if (NEEDS_PHOTO.includes(f.ramp.answer) && !tags.has(EVIDENCE_TAG.ramp)) problems.push("ramp tersedia atau tidak_perlu butuh foto bertag pintu_masuk");
+  if (NEEDS_PHOTO.includes(f.guiding_block.answer) && !tags.has(EVIDENCE_TAG.guiding_block)) problems.push("guiding_block tersedia atau tidak_perlu butuh foto bertag guiding_block");
   for (const p of r.photos) if (p.image_date < OLDEST_EVIDENCE_MONTH) problems.push(`${p.file}: gambar ${p.image_date} lebih tua dari ${OLDEST_EVIDENCE_MONTH}, bukan bukti`);
   const files = r.photos.map((p) => p.file);
   if (new Set(files).size !== files.length) problems.push("berkas foto yang sama dipasang dua kali");

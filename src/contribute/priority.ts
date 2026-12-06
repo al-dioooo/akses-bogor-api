@@ -8,6 +8,7 @@
 // Tingkat: sangat tinggi ≥ 75, tinggi ≥ 50, sedang ≥ 25, rendah < 25. Peringkat menurut skor, lalu D, lalu nama.
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import { DISABILITY_CAVEAT, DISABILITY_SOURCE } from "./disability.js";
 import { FACILITIES_SOURCE_ID, withoutAksesBogorData } from "./facilities.js";
 
@@ -58,8 +59,6 @@ export function rankDistricts(counts: readonly Counts[]): DistrictPriority[] {
   scored.sort((a, b) => b.score - a.score || b.registered - a.registered || a.name.localeCompare(b.name, "id"));
   return scored.map((c, i) => ({ ...c, rank: i + 1 }));
 }
-
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /** Prioritas kecamatan dari data di database, atau null bila data disabilitas belum dimuat. */
 export async function kecamatanPriority(db: Db): Promise<KecamatanPriority | null> {

@@ -9,6 +9,7 @@ import { codeIdentifier } from "../auth/sign-in-service.js";
 import type { Db } from "../db/client.js";
 import { accounts, auditLog, dataSubjectRequests, photos, places, reportClarifications, reportEmails, reports, sessions, users, verifications } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { iso } from "../lib/time.js";
 
 export const EXPORT_NOTES = {
   umum: "Salinan semua data yang disimpan AksesBogor tentang akun ini saat berkas dibuat (`dibuat`), untuk permintaan bernomor `permintaan`. Waktu ditulis dalam UTC (ISO 8601); tambahkan 7 jam untuk WIB. Berkas ini bisa dibaca komputer dan dibawa ke layanan lain.",
@@ -25,7 +26,6 @@ export const EXPORT_NOTES = {
   sebagaiTim: "Hanya terisi bila akun ini anggota tim: laporan yang Anda putuskan, pertanyaan klarifikasi yang Anda ajukan, dan tempat yang Anda terbitkan langsung sebagai admin.",
 };
 
-const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 /** Identifier baris kode email Better Auth untuk satu alamat; AksesBogor hanya memakai yang pertama. */
 export const codeIdentifiers = (email: string) => [codeIdentifier(email), ...["email-verification-otp-", "forget-password-otp-"].map((prefix) => `${prefix}${email}`)];
 const none = [crypto.randomUUID()];

@@ -3,6 +3,7 @@
 // ada di sini, dan tidak ada alat yang menerima atau mengembalikan koordinat atau rute.
 import { z } from "zod";
 import { placeCategory, placeStatus } from "../db/schema.js";
+import { district, kecamatan, verifiedBy } from "../http/shapes.js";
 import { routeCardSchema } from "./cards.js";
 import { findPlaceForAssistant, nearbyPlaces, placeAccessibilityForAssistant, showRoute } from "./assistant-tools.js";
 import { AGENT_TOOLS } from "./registry.js";
@@ -10,11 +11,9 @@ import { AGENT_TOOLS } from "./registry.js";
 export const placeId = z
   .union([z.uuid(), z.string().regex(/^osm:(node|way|relation)\/\d{1,15}$/)])
   .describe("Id dari find_place atau nearby_places: id lokasi AksesBogor, atau osm:<tipe>/<id> untuk kandidat OpenStreetMap");
-const district = z.object({ slug: z.string(), name: z.string() });
-const kecamatan = z.enum(["bogor-barat", "bogor-selatan", "bogor-tengah", "bogor-timur", "bogor-utara", "tanah-sareal"]);
 const checked = {
   checkedByTeam: z.boolean().describe("Benar bila jawaban fasilitasnya sudah diperiksa tim AksesBogor"),
-  verifiedBy: z.enum(["tim", "admin"]).describe("tim: diperiksa verifikator; admin: diterbitkan langsung oleh admin tanpa verifikator kedua"),
+  verifiedBy: verifiedBy.describe("tim: diperiksa verifikator; admin: diterbitkan langsung oleh admin tanpa verifikator kedua"),
   source: z.string().describe("Asal data aksesibilitasnya"),
 };
 const placeItem = z.union([

@@ -6,6 +6,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getOsmPlace, withoutAksesBogorData, type OsmTarget } from "../contribute/facilities.js";
 import { districts, places } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { OSM_LICENSE } from "../knowledge/osm.js";
 import type { PlaceCategory } from "../contribute/facilities.js";
 import { HttpError } from "../http/errors.js";
@@ -67,7 +68,6 @@ export const roundDistance = (meters: number) => Math.max(100, Math.round(meters
 
 /** Posisi yang dibulatkan ke 4 desimal (sekitar 11 m), seperti rute jalan kaki. */
 const rounded = ({ lat, lng }: LatLng): LatLng => ({ lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 });
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 const insideKotaBogor = ({ lat, lng }: LatLng) => lng >= KOTA_BOGOR_BBOX[0] && lng <= KOTA_BOGOR_BBOX[2] && lat >= KOTA_BOGOR_BBOX[1] && lat <= KOTA_BOGOR_BBOX[3];
 
 export type FindInput = { query?: string; category?: PlaceCategory; kecamatan?: string };

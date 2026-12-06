@@ -7,6 +7,7 @@ import { unpublishPlace } from "../admin/edit.js";
 import type { Actor } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { places } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import type { PhotoStore } from "../photos/storage.js";
 import { inPublishTransaction } from "../verification/publish.js";
 import { ManifestError, targetKey, type Manifest } from "./street-view-manifest.js";
@@ -50,8 +51,6 @@ export type Handler = (ctx: Context, rec: ManifestRecord) => Promise<void>;
 
 /** Alasan menurunkan tempat. Awalannya dipakai `--batalkan` untuk mengenali tindakan putaran dan data ini sendiri. */
 export const unpublishPrefix = (round: string, recordId: string) => `Street View ${round}/${recordId}`;
-
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 export type OsmRow = { osm_type: string; osm_id: string | number; name: string | null; category: string; tags: Tags; lat: number; lng: number };
 

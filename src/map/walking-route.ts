@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import type { osmFeatureKind } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { HttpError } from "../http/errors.js";
 import { OSM_ATTRIBUTION } from "../knowledge/osm.js";
 import { getOsmPlace } from "../contribute/facilities.js";
@@ -30,7 +31,6 @@ export const MAX_OBSTACLES = 50;
 const MAX_ROUTE_POINTS = 5000;
 
 const insideBbox = ({ lat, lng }: LatLng) => lng >= KOTA_BOGOR_BBOX[0] && lng <= KOTA_BOGOR_BBOX[2] && lat >= KOTA_BOGOR_BBOX[1] && lat <= KOTA_BOGOR_BBOX[3];
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /** Jarak garis lurus dalam kilometer (haversine). */
 function kilometers(a: LatLng, b: LatLng) {

@@ -4,6 +4,7 @@
 // tujuan show_route dan show_place_card. Seperti alat lain, tidak ada yang menerima atau mengembalikan koordinat.
 import { z } from "zod";
 import { placeCategory } from "../db/schema.js";
+import { district } from "../http/shapes.js";
 import type { AgentProfile } from "./ask.js";
 import { ASSISTANT_TOOLS, placeId } from "./assistant-registry.js";
 import { assistantPrompt, guardAssistantAnswer } from "./assistant-prompt.js";
@@ -27,7 +28,7 @@ const contributeTool = {
         id: z.string().describe("osm:<tipe>/<id>, untuk show_place_card dan show_route"),
         name: z.string().nullable(),
         category: z.enum(placeCategory.enumValues),
-        district: z.object({ slug: z.string(), name: z.string() }),
+        district,
         priorityRank: z.number().int().nullable().describe("Peringkat prioritas kecamatannya, atau null bila prioritas belum dibuka"),
       }),
     ),

@@ -4,6 +4,7 @@ import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { districts, photos, places, reports } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { DAY_MS, iso } from "../lib/time.js";
 import { requireDistrict } from "./location.js";
 import type { ReportBody } from "./schemas.js";
 
@@ -24,8 +25,6 @@ const TAG_LABEL: Record<PhotoTag, string> = {
 
 /** Teks alternatif dari tag dan nama tempat (ADR-0023), mis. "Foto pintu masuk dan ramp, Halte contoh". */
 export const altText = (tag: PhotoTag, placeName: string) => (TAG_LABEL[tag] ? `Foto ${TAG_LABEL[tag]}, ${placeName}` : `Foto ${placeName}`).slice(0, 200);
-
-const iso = (date: Date) => new Date(date).toISOString();
 
 export async function existing(db: Db, reporterId: string, submissionKey: string) {
   const [row] = await db
@@ -58,7 +57,7 @@ export async function existing(db: Db, reporterId: string, submissionKey: string
 
 /** Batas per akun: 20 laporan per 24 jam dan 30 laporan yang masih menunggu. */
 async function checkLimits(db: Db, reporterId: string, now: Date) {
-  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const since = new Date(now.getTime() - DAY_MS);
   const [[recent], [waiting]] = await Promise.all([
     db.select({ n: count() }).from(reports).where(and(eq(reports.reporterId, reporterId), gt(reports.submittedAt, since))),
     db.select({ n: count() }).from(reports).where(and(eq(reports.reporterId, reporterId), inArray(reports.status, ["menunggu", "klarifikasi"]))),

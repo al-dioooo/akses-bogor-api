@@ -6,6 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { audit, diff, type AuditEntry } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { photoDeletions, placeFacilities, places, photos, reports } from "../db/schema.js";
+import { withAllFacilities } from "../domain/facilities.js";
 import { computeStatus, FACILITIES, type Answer, type Facility, type Reason } from "../domain/status.js";
 import { HttpError } from "../http/errors.js";
 import { blurPhoto } from "../photos/blur.js";
@@ -174,10 +175,7 @@ export async function publishInTransaction(tx: Db, store: PhotoStore | undefined
   let before: Snapshot | null = null;
   if (place) {
     const current = await tx.select().from(placeFacilities).where(eq(placeFacilities.placeId, placeId));
-    before = snapshot({ ...place, location: currentPoint! }, FACILITIES.map((facility) => {
-      const f = current.find((c) => c.facility === facility);
-      return { facility, answer: f?.answer ?? "belum_tahu", reason: f?.reason ?? null, note: f?.note ?? null };
-    }));
+    before = snapshot({ ...place, location: currentPoint! }, withAllFacilities(current));
     await tx.update(places).set(values).where(eq(places.id, placeId));
     await tx.delete(placeFacilities).where(eq(placeFacilities.placeId, placeId));
   } else {

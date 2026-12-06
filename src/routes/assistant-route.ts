@@ -4,7 +4,7 @@ import { createAskHandler, createStatusHandler, type AssistantHandlerOptions } f
 import { QUESTIONS_PER_ACCOUNT_PER_DAY, QUESTIONS_PER_VISITOR_PER_DAY } from "../agent/limits.js";
 import { assistantAskBody, assistantAskResponse, assistantStatus } from "../agent/schemas.js";
 import { errorSchema } from "../http/errors.js";
-import { HOUR_MS } from "../http/rate-limit.js";
+import { HOUR_MS } from "../lib/time.js";
 
 const TAG = "Asisten rute publik";
 /** Permintaan ke route asisten per akun atau per IP per jam, sama dengan batas route agen (ADR-0042). */

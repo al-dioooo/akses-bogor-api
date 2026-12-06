@@ -5,13 +5,13 @@ import { audit } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { photos, places, reportClarifications, reportEmails, reports } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { iso } from "../lib/time.js";
 import type { ReportBody } from "./schemas.js";
 import { altText } from "./submit.js";
 
 /** Batas foto per laporan, termasuk foto dari jawaban klarifikasi (ADR-0023). */
 export const MAX_REPORT_PHOTOS = 10;
 
-const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 const notFound = () => new HttpError(404, "laporan_tidak_ditemukan", "Laporan ini tidak ditemukan di akun Anda.");
 
 /** Satu laporan milik akun ini dengan pertanyaan dan jawaban klarifikasinya. */

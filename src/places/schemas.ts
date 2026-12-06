@@ -1,6 +1,7 @@
 // Skema Zod untuk endpoint baca lokasi. Skema ini juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
 import { facilityAnswer, facilityKind, photoTag, placeCategory, placeStatus, unavailableReason, verificationSource } from "../db/schema.js";
+import { district, location, verifiedBy } from "../http/shapes.js";
 
 const category = z.enum(placeCategory.enumValues);
 const status = z.enum(placeStatus.enumValues);
@@ -57,7 +58,7 @@ export const candidateMap = z.object({
         osmId: z.number().int(),
         name: z.string().nullable().describe("Nama di OSM; banyak halte tidak bernama"),
         category,
-        district: z.object({ slug: z.string(), name: z.string() }),
+        district,
         wheelchair: z.string().nullable().describe("Nilai mentah tag wheelchair OSM (mis. yes, limited, no), belum diperiksa tim AksesBogor"),
       }),
     }),
@@ -73,8 +74,6 @@ export const candidateMap = z.object({
 
 export const placeIdParams = z.object({ id: z.uuid() });
 
-const district = z.object({ slug: z.string(), name: z.string() });
-const location = z.object({ lat: z.number(), lng: z.number() });
 const summary = z
   .object({
     available: z.number().int().describe("X: fasilitas relevan yang Tersedia"),
@@ -100,9 +99,7 @@ export const placeSummary = z.object({
   summary,
   location,
   lastVerifiedAt: z.iso.datetime().describe("Waktu verifikasi terakhir, atau waktu admin menerbitkan bila `verifiedBy` bernilai `admin`"),
-  verifiedBy: z
-    .enum(["tim", "admin"])
-    .describe("`tim`: diterbitkan verifikator dari laporan. `admin`: dibuat, diubah, atau diterbitkan langsung oleh admin tanpa pemeriksaan orang kedua; web menulis \"Diterbitkan langsung oleh admin\", bukan \"Diverifikasi\" (ADR-0051)"),
+  verifiedBy: verifiedBy.describe("`tim`: diterbitkan verifikator dari laporan. `admin`: dibuat, diubah, atau diterbitkan langsung oleh admin tanpa pemeriksaan orang kedua; web menulis \"Diterbitkan langsung oleh admin\", bukan \"Diverifikasi\" (ADR-0051)"),
   verificationSource: z
     .enum(verificationSource.enumValues)
     .describe("`laporan`: dari laporan warga. `street_view`: dari bukti Street View; web menulis \"Diverifikasi dari Street View · gambar <bulan tahun>\", tidak pernah \"Diverifikasi\" saja (ADR-0057)"),

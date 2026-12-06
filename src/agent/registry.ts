@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prioritySchema } from "../contribute/schemas.js";
 import { knowledgeKind, placeCategory, placeStatus } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { district, kecamatan } from "../http/shapes.js";
 import { placeDetail } from "../places/schemas.js";
 import { cardInput, placeCardSchema, routeCardSchema, showPlaceCard, showRouteCard } from "./cards.js";
 import { findPlace, findPlacesToContribute, kecamatanPriorityTool, placeAccessibility, searchKnowledgeTool, type ToolContext } from "./tools.js";
@@ -23,7 +24,7 @@ const findPlaceTool = {
         name: z.string(),
         category: z.enum(placeCategory.enumValues),
         status: z.enum(placeStatus.enumValues),
-        district: z.object({ slug: z.string(), name: z.string() }),
+        district,
       }),
     ),
   }),
@@ -72,7 +73,6 @@ const knowledgeTool = {
   run: searchKnowledgeTool,
 };
 
-const kecamatan = z.enum(["bogor-barat", "bogor-selatan", "bogor-tengah", "bogor-timur", "bogor-utara", "tanah-sareal"]);
 
 const contributeTool = {
   name: "find_places_to_contribute",
@@ -89,7 +89,7 @@ const contributeTool = {
         osm: z.object({ osmType: z.string(), osmId: z.number().int() }).describe("Pengenal tempat untuk show_place_card dan show_route_card"),
         name: z.string().nullable(),
         category: z.enum(placeCategory.enumValues),
-        district: z.object({ slug: z.string(), name: z.string() }),
+        district,
         priorityRank: z.number().int().nullable().describe("Peringkat prioritas kecamatannya, atau null bila prioritas belum dibuka"),
       }),
     ),

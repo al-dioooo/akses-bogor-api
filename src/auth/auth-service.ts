@@ -10,6 +10,7 @@ import { canVerify } from "../admin/roles.js";
 import type { Db } from "../db/client.js";
 import { accounts, sessions, users, verifications } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { DAY_MS } from "../lib/time.js";
 import { CODE_ATTEMPTS, CODE_TTL_MINUTES, PRIVACY_POLICY_VERSION, SESSION_IDLE_DAYS, SESSION_MAX_DAYS } from "./rules.js";
 
 const DAY = 24 * 60 * 60;
@@ -116,8 +117,6 @@ export type Auth = ReturnType<typeof createAuth>;
 
 /** Sumber header sesi; `FastifyRequest` memenuhinya, jadi route cukup mengoper `request`. */
 export type HeaderSource = { headers: IncomingHttpHeaders };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type AuthUser = {
   id: string;

@@ -4,12 +4,11 @@ import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL 
 import { withoutAksesBogorData } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
 import { auditLog, districts, placeFacilities, places, users } from "../db/schema.js";
+import { escapeLike, rowsOf } from "../db/sql.js";
 import { HttpError } from "../http/errors.js";
+import { iso } from "../lib/time.js";
 import { imageMonth, publishedPhotosOf, toPhoto, verifiedBy, type ReadOptions } from "../places/queries.js";
 import type { AdminPlaceQuery } from "./schemas.js";
-
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
-const iso = (date: Date | null) => (date ? new Date(date).toISOString() : null);
 
 export const placeNotFound = () => new HttpError(404, "lokasi_tidak_ditemukan", "Lokasi ini tidak ditemukan.");
 
@@ -162,7 +161,6 @@ export async function placeHistory(db: Db, id: string) {
 }
 
 type CandidateRow = { osm_type: string; osm_id: string | number; name: string | null; category: ItemRow["category"]; slug: string; district: string; lat: number; lng: number; wheelchair: string | null };
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 
 /**
  * Kandidat OpenStreetMap (ADR-0049) yang belum punya lokasi AksesBogor, untuk dibuat menjadi tempat oleh admin. Aturan

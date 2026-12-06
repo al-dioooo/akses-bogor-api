@@ -9,6 +9,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { audit, diff, type AuditEntry } from "../audit/log.js";
 import type { Db } from "../db/client.js";
 import { placeFacilities, photos, places } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { computeStatus, FACILITIES } from "../domain/status.js";
 import { processPhoto, type ProcessedPhoto } from "../photos/process.js";
 import { districtAt } from "../reports/location.js";
@@ -64,7 +65,7 @@ export async function lastEntry(tx: Db, target: string, only?: { round: string; 
     WHERE entity_type = 'lokasi' AND action IN (${CREATED}, ${UPDATED}) AND changes->>'sasaran' = ${target}
       ${only ? sql`AND changes->>'putaran' = ${only.round} AND changes->>'data' = ${only.record}` : sql``}
     ORDER BY id DESC LIMIT 1`);
-  const [row] = (result as unknown as { rows: { entity_id: string; action: string; changes: Record<string, unknown>; created_at: Date | string }[] }).rows;
+  const [row] = rowsOf<{ entity_id: string; action: string; changes: Record<string, unknown>; created_at: Date | string }>(result);
   return row ? { placeId: row.entity_id, action: row.action, changes: row.changes, at: new Date(row.created_at) } : null;
 }
 
@@ -80,7 +81,7 @@ async function nearbyPlace(tx: Db, category: string, entrance: { lat: number; ln
     SELECT id FROM places WHERE category = ${category} AND unpublished_at IS NULL AND verification_source <> 'street_view'
       AND (ST_DWithin(location::geography, ${at(entrance)}, ${SAME_PLACE_METERS}) OR ST_DWithin(location::geography, ${at({ lat: Number(osm.lat), lng: Number(osm.lng) })}, ${SAME_PLACE_METERS}))
     ORDER BY ST_Distance(location::geography, ${at(entrance)}) LIMIT 1`);
-  const [row] = (result as unknown as { rows: { id: string }[] }).rows;
+  const [row] = rowsOf<{ id: string }>(result);
   return row ? lockPlace(tx, row.id) : null;
 }
 
