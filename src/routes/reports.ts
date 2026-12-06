@@ -8,6 +8,7 @@ import { needsCompletion, requireSession } from "../auth/session.js";
 import { photos } from "../db/schema.js";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { configuredAuth } from "../http/guards.js";
+import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
 import { noStore } from "../http/reply.js";
 import { MAX_PHOTO_BYTES, photoTooLarge, processPhoto } from "../photos/process.js";
 import { reportPhotoKey, type PhotoStore } from "../photos/storage.js";
@@ -17,7 +18,6 @@ import { locationCheck, locationCheckBody, reportSubmission, submittedReport } f
 import { REPORTS_PER_DAY, WAITING_REPORTS, submitReport } from "../reports/submit.js";
 
 const TAG = "Laporkan";
-const HOUR_MS = 60 * 60 * 1000;
 /** Unggahan foto per akun per jam (ADR-0033): cukup untuk 10 laporan penuh. */
 export const PHOTO_UPLOADS_PER_HOUR = 100;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -100,11 +100,7 @@ export const reportRoutes: FastifyPluginAsyncZod<ReportRouteOptions> = async (ap
       const user = await reporter(request);
       if (!opts.store) throw new HttpError(503, "foto_belum_diatur", "Unggah foto belum diatur di server. Laporan tetap bisa dikirim tanpa foto.");
       uploaderOf.set(request, user.id);
-      const limit = await perAccountUploads(request);
-      if (!limit.isAllowed && limit.isExceeded) {
-        reply.header("retry-after", Math.ceil(limit.ttl / 1000));
-        throw new HttpError(429, "foto_terlalu_sering", `Sudah ${PHOTO_UPLOADS_PER_HOUR} foto diunggah dalam satu jam. Coba lagi nanti.`);
-      }
+      throwIfLimited(reply, await perAccountUploads(request), "foto_terlalu_sering", `Sudah ${PHOTO_UPLOADS_PER_HOUR} foto diunggah dalam satu jam. Coba lagi nanti.`);
       // Content-Type lain (mis. text/plain) dibaca parser bawaan Fastify sebagai teks, bukan berkas.
       if (!Buffer.isBuffer(request.body)) throw new HttpError(415, "jenis_foto_tidak_didukung", "Foto harus berformat JPEG, PNG, atau WebP.");
       const photo = await processPhoto(request.body);

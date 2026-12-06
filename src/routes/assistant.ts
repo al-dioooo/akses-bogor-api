@@ -11,11 +11,11 @@ import type { ToolContext } from "../agent/tools.js";
 import type { Auth } from "../auth/auth.js";
 import { currentSession, needsCompletion } from "../auth/session.js";
 import { HttpError, errorSchema } from "../http/errors.js";
+import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
 import { noStore } from "../http/reply.js";
 import { prioritySchema } from "./districts.js";
 
 const TAG = "Asisten rute publik";
-const HOUR_MS = 60 * 60 * 1000;
 /** Permintaan ke route asisten per akun atau per IP per jam, sama dengan batas route agen (ADR-0042). */
 export const ASSISTANT_CALLS_PER_HOUR = 120;
 
@@ -127,11 +127,7 @@ export const assistantRoutes: FastifyPluginAsyncZod<AssistantRouteOptions> = asy
       const account = session && !needsCompletion(session.user) ? session.user.id : undefined;
       const key = account ?? opts.visitorKey(request);
       keyOf.set(request, account ? `akun:${account}` : `ip:${key}`);
-      const hour = await hourly(request);
-      if (!hour.isAllowed && hour.isExceeded) {
-        reply.header("retry-after", Math.ceil(hour.ttl / 1000));
-        throw new HttpError(429, "agen_terlalu_sering", "Terlalu banyak permintaan ke asisten. Coba lagi nanti.");
-      }
+      throwIfLimited(reply, await hourly(request), "agen_terlalu_sering", "Terlalu banyak permintaan ke asisten. Coba lagi nanti.");
       noStore(reply);
       if (!opts.model) throw busy();
 
