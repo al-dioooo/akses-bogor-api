@@ -1,11 +1,9 @@
 import type { FastifyError } from "fastify";
-import cors from "@fastify/cors";
-import rateLimit from "@fastify/rate-limit";
-import swagger from "@fastify/swagger";
-import { hasZodFastifySchemaValidationErrors, jsonSchemaTransform } from "fastify-type-provider-zod";
+import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { createAuth } from "./auth/auth.js";
 import { scheduleCleanup } from "./auth/cleanup.js";
 import { databaseSetup } from "./bootstrap/database-setup.js";
+import { appPluginSetup } from "./bootstrap/app-plugin-setup.js";
 import { serverSetup } from "./bootstrap/server-setup.js";
 import type { Env } from "./config/env.js";
 import type { Db } from "./db/client.js";
@@ -51,32 +49,8 @@ export async function buildApp(env: Env, deps: { db?: Db; now?: () => Date; fetc
 
   databaseSetup(app, env, deps.db);
 
-  await app.register(swagger, {
-    openapi: {
-      info: {
-        title: "AksesBogor API",
-        version: "0.1.0",
-        description: "API AksesBogor. Dibuat otomatis dari skema Zod di setiap route.",
-      },
-    },
-    transform: jsonSchemaTransform,
-  });
-
-  const allowedOrigins = new Set(env.FRONTEND_ORIGINS);
-  const originAllowed = (origin?: string) =>
-    !origin || allowedOrigins.has(origin) || (env.NODE_ENV !== "production" && /^http:\/\/localhost:\d+$/.test(origin));
-  await app.register(cors, {
-    credentials: true,
-    origin: (origin, callback) => callback(null, originAllowed(origin)),
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-  });
   const visitorKey = createRateLimitKey(env.WEB_SERVER_SECRET);
-  await app.register(rateLimit, {
-    max: 120,
-    timeWindow: "1 minute",
-    keyGenerator: visitorKey,
-    allowList: (request) => request.url === "/healthz",
-  });
+  await appPluginSetup(app, env, visitorKey);
 
   app.setErrorHandler((error: FastifyError | HttpError, request, reply) => {
     if (error instanceof HttpError) {
