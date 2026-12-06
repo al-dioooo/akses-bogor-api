@@ -9,7 +9,7 @@ import { healthRoutes } from "../routes/health.js";
 import { mapRoutes } from "../routes/map-route.js";
 import { meRoutes } from "../routes/me.js";
 import { placeRoutes } from "../routes/places-route.js";
-import { reportRoutes } from "../routes/reports.js";
+import { reportRoutes } from "../routes/reports-route.js";
 import { verifierRoutes } from "../routes/verifier.js";
 import type { Container } from "./container-setup.js";
 import { hintRoutesSetup } from "./hint-routes-setup.js";
