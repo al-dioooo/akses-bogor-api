@@ -5,6 +5,7 @@
 import { sql } from "drizzle-orm";
 import { withoutAksesBogorData } from "../contribute/facilities.js";
 import type { Db } from "../db/client.js";
+import { rowsOf } from "../db/sql.js";
 import { GOOGLE_MAPS_TAG } from "./google-maps-import.js";
 import { OSM_NOTE_TAG, record } from "./stored.js";
 
@@ -26,7 +27,6 @@ export type ListRow = {
   tayangDiPeta: boolean | null;
 };
 
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
 /** Salinan yang belum diperiksa: semua kecuali yang jelas ditandai sudah diperiksa (`belum_diperiksa_tim: false`). */

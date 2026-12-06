@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import type { knowledgeKind } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { SYNONYM_GROUPS } from "./sinonim.js";
 import { stem } from "./stemmer.js";
 
@@ -102,9 +103,6 @@ type Row = {
   score: number | string;
 };
 
-/** node-postgres dan PGlite sama-sama mengembalikan `{ rows }`; tipe `Db` yang umum tidak mengetahuinya. */
-const rowsOf = (result: unknown) => (result as { rows: Row[] }).rows;
-
 const toHit = (r: Row): KnowledgeHit => ({
   citation: r.citation,
   heading: r.heading,
@@ -156,7 +154,7 @@ export async function searchKnowledge(db: Db, query: string, opts: { limit?: num
     WHERE (p.search @@ q.exact OR p.search_stem @@ q.stem) ${kindFilter}
     ORDER BY score DESC, p.source_id, p.position
     LIMIT ${limit}`);
-  if (rowsOf(fullText).length > 0) return rowsOf(fullText).map(toHit);
+  if (rowsOf<Row>(fullText).length > 0) return rowsOf<Row>(fullText).map(toHit);
 
   const text = terms.join(" ");
   const fuzzy = await db.execute(sql`
@@ -165,5 +163,5 @@ export async function searchKnowledge(db: Db, query: string, opts: { limit?: num
     WHERE ${text} <% p.body ${kindFilter}
     ORDER BY score DESC, p.source_id, p.position
     LIMIT ${limit}`);
-  return rowsOf(fuzzy).map(toHit);
+  return rowsOf<Row>(fuzzy).map(toHit);
 }

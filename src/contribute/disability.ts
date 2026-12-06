@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { disabilityCounts, type disabilityCategory } from "../db/schema.js";
+import { rowsOf } from "../db/sql.js";
 import { replaceSource } from "../knowledge/store.js";
 
 export type DisabilityCategory = (typeof disabilityCategory.enumValues)[number];
@@ -72,7 +73,6 @@ export async function loadDisabilityCounts(db: Db, rows: readonly DisabilityRow[
   return rows.length;
 }
 
-const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 /** Urutan jenis di jawaban API dan filter web. */
 export const DISABILITY_CATEGORIES = ["fisik", "netra", "mental", "lainnya"] as const satisfies readonly DisabilityCategory[];
 
