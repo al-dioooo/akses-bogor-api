@@ -1,53 +1,14 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { z } from "zod";
 import { HttpError, errorSchema } from "../http/errors.js";
 import { noStore } from "../http/reply.js";
+import { mapToken, searchBody, searchResult } from "../map/schemas.js";
 import { SearchQuotaError, type SearchPoint, type SearchResult } from "../map/search.js";
 import type { MapToken } from "../map/token.js";
 import { placesNamed } from "../places/queries.js";
-import { placeCategory, placeStatus } from "../db/schema.js";
-import { line, point } from "../reports/schemas.js";
 
-const mapToken = z.object({
-  token: z.string().describe("Token Mapbox sementara (tk.) untuk Mapbox GL JS"),
-  expiresAt: z.iso.datetime().describe("Waktu token berhenti berlaku; minta token baru sebelum waktu ini"),
-});
+const TAG = "Peta";
 
-const location = z.object({ lat: z.number(), lng: z.number() });
-
-const searchBody = z.object({
-  q: line(100).min(2).describe("Kata kunci: nama tempat atau alamat"),
-  near: point.optional().describe("Tengah peta yang sedang dilihat, untuk mendahulukan hasil terdekat"),
-});
-
-const searchResult = z
-  .object({
-    places: z
-      .array(
-        z.object({
-          id: z.uuid(),
-          name: z.string(),
-          category: z.enum(placeCategory.enumValues),
-          status: z.enum(placeStatus.enumValues),
-          district: z.object({ slug: z.string(), name: z.string() }),
-          location,
-        }),
-      )
-      .describe("Lokasi AksesBogor yang sudah terbit dengan nama mirip, paling banyak 3 (FR-23)"),
-    results: z
-      .array(
-        z.object({
-          name: z.string(),
-          address: z.string().nullable(),
-          location,
-          kind: z.string().describe("Jenis hasil Mapbox, mis. poi, address, street"),
-        }),
-      )
-      .describe("Hasil Mapbox, paling banyak 5. Hanya untuk menggeser peta; tidak boleh disimpan"),
-  })
-  .describe("Hasil pencarian tempat");
-
-type MapRouteOptions = {
+export type MapRouteOptions = {
   /** Kosong bila MAPBOX_SECRET_TOKEN belum diatur. */
   mapToken?: () => Promise<MapToken>;
   /** Pencarian Mapbox Search Box; kosong bila MAPBOX_SECRET_TOKEN belum diatur. */
@@ -59,7 +20,7 @@ export const mapRoutes: FastifyPluginAsyncZod<MapRouteOptions> = async (app, opt
     "/map/token",
     {
       schema: {
-        tags: ["Peta"],
+        tags: [TAG],
         summary: "Token peta untuk browser",
         description:
           "Token Mapbox sementara untuk halaman Peta (FR-05, ADR-0016). Satu token dipakai bersama dan diberikan selama sisa umurnya lebih dari 15 menit. Token rahasia tidak pernah dikirim.",
@@ -84,7 +45,7 @@ export const mapRoutes: FastifyPluginAsyncZod<MapRouteOptions> = async (app, opt
     "/map/search",
     {
       schema: {
-        tags: ["Peta"],
+        tags: [TAG],
         summary: "Cari tempat untuk pemilih lokasi",
         description:
           "Lokasi AksesBogor bernama mirip, lalu hasil Mapbox Search Box di sekitar Kota Bogor (FR-21, ADR-0032). Tanpa akun. Kata kunci dikirim di badan permintaan supaya tidak tercatat di log. 30 pencarian per menit per klien dan 1.500 per hari untuk semua pengguna; setelah itu 503 `pencarian_penuh`.",

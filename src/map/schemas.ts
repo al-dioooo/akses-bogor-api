@@ -1,10 +1,49 @@
-// Skema Zod untuk rute jalan kaki, rute dari data OpenStreetMap, dan hambatan di dekat rute (ADR-0042, ADR-0055).
-// Skema ini juga menjadi API spec (docs/openapi.json).
+// Skema Zod untuk Peta: token Mapbox sementara (ADR-0016), pencarian tempat (ADR-0032), rute jalan kaki, rute dari data
+// OpenStreetMap, dan hambatan di dekat rute (ADR-0042, ADR-0055). Skema ini juga menjadi API spec (docs/openapi.json).
 import { z } from "zod";
-import { osmFeatureKind } from "../db/schema.js";
+import { osmFeatureKind, placeCategory, placeStatus } from "../db/schema.js";
+import { line, point } from "../reports/schemas.js";
 import { ACCESSIBLE_PROFILES } from "./valhalla.js";
 
 const location = z.object({ lat: z.number(), lng: z.number() });
+
+export const mapToken = z.object({
+  token: z.string().describe("Token Mapbox sementara (tk.) untuk Mapbox GL JS"),
+  expiresAt: z.iso.datetime().describe("Waktu token berhenti berlaku; minta token baru sebelum waktu ini"),
+});
+
+export const searchBody = z.object({
+  q: line(100).min(2).describe("Kata kunci: nama tempat atau alamat"),
+  near: point.optional().describe("Tengah peta yang sedang dilihat, untuk mendahulukan hasil terdekat"),
+});
+
+export const searchResult = z
+  .object({
+    places: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          category: z.enum(placeCategory.enumValues),
+          status: z.enum(placeStatus.enumValues),
+          district: z.object({ slug: z.string(), name: z.string() }),
+          location,
+        }),
+      )
+      .describe("Lokasi AksesBogor yang sudah terbit dengan nama mirip, paling banyak 3 (FR-23)"),
+    results: z
+      .array(
+        z.object({
+          name: z.string(),
+          address: z.string().nullable(),
+          location,
+          kind: z.string().describe("Jenis hasil Mapbox, mis. poi, address, street"),
+        }),
+      )
+      .describe("Hasil Mapbox, paling banyak 5. Hanya untuk menggeser peta; tidak boleh disimpan"),
+  })
+  .describe("Hasil pencarian tempat");
+
 const routeTarget = z
   .object({
     from: z
