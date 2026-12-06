@@ -38,7 +38,7 @@ type RouteDeps = {
 
 /**
  * Mendaftarkan semua route dengan urutan tetap. Mengembalikan akun, penyimpanan foto, dan email laporan, yang juga
- * dipakai penjadwal latar belakang.
+ * dipakai penjadwal di `jobs.ts`.
  */
 export async function setupRoutes(app: App, env: Env, deps: RouteDeps) {
   const { now, visitorKey } = deps;
