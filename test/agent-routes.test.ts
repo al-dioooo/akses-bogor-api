@@ -7,7 +7,7 @@ import type { Email, Mailer } from "../src/email/mailer.js";
 import { parseOverpass } from "../src/knowledge/osm.js";
 import { loadOsm } from "../src/knowledge/osm-store.js";
 import { insertPassages, replaceSource } from "../src/knowledge/store.js";
-import { AGENT_CALLS_PER_HOUR, WALKING_ROUTES_PER_HOUR } from "../src/routes/agent.js";
+import { AGENT_CALLS_PER_HOUR, WALKING_ROUTES_PER_HOUR } from "../src/routes/agent-route.js";
 import { accounts } from "./helpers/accounts.js";
 import { createTestDb } from "./helpers/db.js";
 

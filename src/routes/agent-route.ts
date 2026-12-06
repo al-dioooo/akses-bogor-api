@@ -1,22 +1,20 @@
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { askAgent } from "../agent/ask.js";
-import { QUESTIONS_PER_ACCOUNT_PER_DAY, dailyLimit, type DailyLimit } from "../agent/limits.js";
-import { AgentBusyError, type AgentModel } from "../agent/model.js";
-import { AGENT_TOOLS, toolDefinitions } from "../agent/registry.js";
+import {
+  createAccessibleHandler,
+  createAskHandler,
+  createObstaclesHandler,
+  createToolHandler,
+  createToolListHandler,
+  createWalkingHandler,
+  type AgentHandlerOptions,
+} from "../agent/agent-handler.js";
+import { QUESTIONS_PER_ACCOUNT_PER_DAY } from "../agent/limits.js";
+import { AGENT_TOOLS } from "../agent/registry.js";
 import { agentAskBody, agentAskResponse, toolList } from "../agent/schemas.js";
-import type { ToolContext } from "../agent/tools.js";
-import { type Auth, currentSession, needsCompletion, requireSession } from "../auth/auth-service.js";
-import { HttpError, errorSchema } from "../http/errors.js";
-import { configuredAuth } from "../http/guards.js";
-import { HOUR_MS, throwIfLimited } from "../http/rate-limit.js";
-import { noStore } from "../http/reply.js";
-import { accessibleRoute, type AccessibleRouteContext } from "../map/accessible-route.js";
-import type { WayFlagsSource } from "../map/accessible-ways.js";
-import type { WalkingRouter } from "../map/directions.js";
+import { errorSchema } from "../http/errors.js";
+import { HOUR_MS } from "../http/rate-limit.js";
 import { accessibleBody, accessibleResponse, obstaclesBody, obstaclesResponse, walkingBody, walkingResponse } from "../map/schemas.js";
-import type { AccessibleRouter } from "../map/valhalla.js";
-import { routeObstacles, walkingRoute, type RouteContext } from "../map/walking-route.js";
 
 const TAG_AGENT = "Agen rute";
 const TAG_ROUTE = "Rute jalan kaki";
@@ -27,29 +25,7 @@ export const WALKING_ROUTES_PER_HOUR = 30;
 /** Rute OpenStreetMap per akun per jam; Valhalla berjalan di host sendiri, jadi batas ini menjaga beban server. */
 export const ACCESSIBLE_ROUTES_PER_HOUR = 30;
 
-export type AgentRouteOptions = {
-  /** Kosong bila `BETTER_AUTH_SECRET` belum diatur di production. */
-  auth?: Auth;
-  /** `ROUTE_AGENT_ENABLED`. Mati sampai syarat peluncuran di ADR-0042 terpenuhi. */
-  enabled: boolean;
-  /** Kosong bila `MAPBOX_SECRET_TOKEN` belum diatur. */
-  walking?: WalkingRouter;
-  /** Kosong bila `ACCESSIBLE_ROUTER_URL` belum diatur: `POST /route/accessible` menjawab 503 (ADR-0055). */
-  accessible?: { router: AccessibleRouter; ways?: WayFlagsSource };
-  /** `DISABILITY_DATA_ENABLED`: alat prioritas kecamatan boleh memakai data disabilitas (ADR-0043). */
-  disabilityData?: boolean;
-  /** Model agen (`provider.ts`); kosong bila OpenRouter dipilih tanpa API key, dan `POST /agent/ask` menjawab sibuk. */
-  model?: AgentModel;
-  /**
-   * `ROUTE_ASSISTANT_ENABLED` (ADR-0050): rute jalan kaki ke lokasi AksesBogor dan hambatannya boleh dipakai tanpa akun,
-   * dengan batas per IP dari `visitorKey`.
-   */
-  assistantEnabled?: boolean;
-  visitorKey?: (request: FastifyRequest) => string;
-  /** Jatah pertanyaan per akun per hari, satu hitungan dengan asisten rute publik. */
-  accountQuestions?: DailyLimit;
-  now: () => Date;
-};
+export type AgentRouteOptions = Omit<AgentHandlerOptions, "db">;
 
 const errors = { 400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 422: errorSchema, 429: errorSchema, 502: errorSchema, 503: errorSchema };
 const COMMON =
@@ -63,44 +39,15 @@ const APP_ONLY = "Dipanggil browser pengguna sendiri dan hasilnya hanya ditampil
  * `/route/*` adalah rute jalan kaki dan hambatan di dekatnya untuk browser pengguna, tidak pernah untuk model.
  */
 export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app, opts) => {
-  const toolCtx: ToolContext = { db: app.db, now: opts.now, disabilityData: opts.disabilityData };
-  const routeCtx: RouteContext = { db: app.db, now: opts.now, walking: opts.walking };
   const accountOf = new WeakMap<FastifyRequest, string>();
   const limit = (name: string, max: number) => app.createRateLimit({ max, timeWindow: HOUR_MS, keyGenerator: (request) => `${name}:${accountOf.get(request)}` });
   const agentLimit = limit("agen", AGENT_CALLS_PER_HOUR);
-  const questionLimit = opts.accountQuestions ?? dailyLimit(QUESTIONS_PER_ACCOUNT_PER_DAY, opts.now, 7);
-  const busy = () => new HttpError(503, "agen_sibuk", "Agen sedang sibuk, coba lagi nanti.");
   const walkingLimit = limit("agen-rute", WALKING_ROUTES_PER_HOUR);
   const accessibleLimit = limit("rute-aksesibel", ACCESSIBLE_ROUTES_PER_HOUR);
-  const accessibleCtx: AccessibleRouteContext = { db: app.db, now: opts.now, router: opts.accessible?.router, ways: opts.accessible?.ways };
 
-  /** Batas per akun, atau per IP untuk pengunjung asisten rute publik. */
-  const checkLimits = async (request: FastifyRequest, reply: FastifyReply, limits: ReturnType<typeof limit>[]) => {
-    for (const check of limits) {
-      throwIfLimited(reply, await check(request), "agen_terlalu_sering", "Batas pemakaian agen rute untuk akun Anda tercapai. Coba lagi nanti.");
-    }
-    noStore(reply);
-  };
-
-  /** Akun yang boleh memakai agen rute, lalu batas per akun. */
-  const member = async (request: FastifyRequest, reply: FastifyReply, limits: ReturnType<typeof limit>[]) => {
-    if (!opts.enabled) throw new HttpError(503, "agen_rute_belum_aktif", "Agen rute belum dibuka.");
-    const { user } = await requireSession(configuredAuth(opts.auth), app.db, request, opts.now);
-    if (needsCompletion(user)) throw new HttpError(403, "akun_belum_lengkap", "Lengkapi akun dulu sebelum memakai agen rute.");
-    accountOf.set(request, user.id);
-    await checkLimits(request, reply, limits);
-  };
-
-  /**
-   * Pemanggil rute jalan kaki dan hambatan. Selama asisten rute publik dibuka (ADR-0050), siapa pun boleh meminta rute
-   * ke lokasi AksesBogor atau kandidat OpenStreetMap (ADR-0049): akun yang lengkap dihitung per akun, yang lain per IP.
-   */
-  const routeCaller = async (request: FastifyRequest, reply: FastifyReply, limits: ReturnType<typeof limit>[]) => {
-    if (!opts.assistantEnabled || !opts.visitorKey) return member(request, reply, limits);
-    const session = opts.auth && request.headers.authorization ? await currentSession(opts.auth, app.db, request, opts.now) : null;
-    accountOf.set(request, session && !needsCompletion(session.user) ? session.user.id : `ip:${opts.visitorKey(request)}`);
-    await checkLimits(request, reply, limits);
-  };
+  // Handler dibuat sekali, lalu dipasang ke masing-masing route (ADR-0060).
+  const handlerOptions = { ...opts, db: app.db };
+  const access = { accountOf, agentLimit, walkingLimit, accessibleLimit };
 
   app.get(
     "/agent/tools",
@@ -112,10 +59,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         response: { 200: toolList, 401: errorSchema, 403: errorSchema, 429: errorSchema, 503: errorSchema },
       },
     },
-    async (request, reply) => {
-      await member(request, reply, [agentLimit]);
-      return { tools: toolDefinitions() };
-    },
+    createToolListHandler(handlerOptions, access),
   );
 
   for (const tool of AGENT_TOOLS) {
@@ -124,12 +68,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
       {
         schema: { tags: [TAG_AGENT], summary: tool.name, description: `${tool.description}\n\n${COMMON}`, body: tool.input, response: { 200: tool.output, ...errors } },
       },
-      async (request, reply) => {
-        await member(request, reply, [agentLimit]);
-        // Setiap alat dipasangkan dengan skema input dan output-nya di registry; serializer Zod memeriksa jawabannya.
-        const run = tool.run as (ctx: ToolContext, input: unknown) => Promise<never>;
-        return run(toolCtx, request.body);
-      },
+      createToolHandler(handlerOptions, access, tool),
     );
   }
 
@@ -144,10 +83,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         response: { 200: walkingResponse, ...errors },
       },
     },
-    async (request, reply) => {
-      await routeCaller(request, reply, [agentLimit, walkingLimit]);
-      return walkingRoute(routeCtx, request.body);
-    },
+    createWalkingHandler(handlerOptions, access),
   );
 
   app.post(
@@ -161,12 +97,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         response: { 200: accessibleResponse, ...errors },
       },
     },
-    async (request, reply) => {
-      // Diperiksa sebelum batas pemakaian, supaya web bisa tahu fitur ini mati tanpa memakai jatah.
-      if (!opts.accessible) throw new HttpError(503, "rute_aksesibel_belum_aktif", "Rute dari data OpenStreetMap belum diatur di server.");
-      await routeCaller(request, reply, [agentLimit, accessibleLimit]);
-      return accessibleRoute(accessibleCtx, request.body);
-    },
+    createAccessibleHandler(handlerOptions, access),
   );
 
   app.post(
@@ -180,10 +111,7 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         response: { 200: obstaclesResponse, ...errors },
       },
     },
-    async (request, reply) => {
-      await routeCaller(request, reply, [agentLimit]);
-      return routeObstacles(routeCtx, request.body);
-    },
+    createObstaclesHandler(handlerOptions, access),
   );
 
   app.post(
@@ -197,24 +125,6 @@ export const agentRoutes: FastifyPluginAsyncZod<AgentRouteOptions> = async (app,
         response: { 200: agentAskResponse, ...errors },
       },
     },
-    async (request, reply) => {
-      await member(request, reply, [agentLimit]);
-      if (!opts.model) throw busy();
-      const account = accountOf.get(request)!;
-      if (!questionLimit.take(account)) {
-        throw new HttpError(429, "agen_terlalu_sering", `Batas ${QUESTIONS_PER_ACCOUNT_PER_DAY} pertanyaan per hari untuk akun Anda tercapai. Coba lagi besok.`);
-      }
-      try {
-        return await askAgent({ model: opts.model, ctx: toolCtx }, request.body);
-      } catch (error) {
-        // Pertanyaan yang tidak terjawab tidak memakai jatah harian akun.
-        questionLimit.give(account);
-        if (error instanceof AgentBusyError) {
-          request.log.warn({ alasan: error.reason }, "agen rute sibuk");
-          throw busy();
-        }
-        throw error;
-      }
-    },
+    createAskHandler(handlerOptions, access),
   );
 };

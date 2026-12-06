@@ -5,7 +5,7 @@ import type { Db } from "../src/db/client.js";
 import { loadFacilities, parseFacilities } from "../src/contribute/facilities.js";
 import { seedSampleData } from "../src/db/seed.js";
 import { placesNamed } from "../src/places/queries.js";
-import { WALKING_ROUTES_PER_HOUR } from "../src/routes/agent.js";
+import { WALKING_ROUTES_PER_HOUR } from "../src/routes/agent-route.js";
 import { createTestDb } from "./helpers/db.js";
 
 const base = {
