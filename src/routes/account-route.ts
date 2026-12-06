@@ -14,7 +14,7 @@ import { userSchema } from "../auth/auth-service.js";
 import { PRIVACY_POLICY_VERSION } from "../auth/rules.js";
 import { completeBody, myReportParams, renameBody } from "../auth/schemas.js";
 import { errorSchema } from "../http/errors.js";
-import { clarificationBody, myReport, myReports } from "../reports/mine.js";
+import { clarificationBody, myReport, myReports } from "../reports/schemas.js";
 
 export type AccountRouteOptions = Omit<AccountHandlerOptions, "db">;
 
