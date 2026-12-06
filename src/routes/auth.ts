@@ -5,7 +5,8 @@ import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.js";
 import { CODE_ATTEMPTS, CODE_RESEND_SECONDS, CODE_TTL_MINUTES, CODES_PER_EMAIL_PER_HOUR } from "../auth/rules.js";
-import { currentSession, sessionDeadline, toUser, userSchema } from "../auth/session.js";
+import { codeCheck, codeRequest, codeSent, googleSignIn, signedIn } from "../auth/schemas.js";
+import { currentSession, sessionDeadline, toUser } from "../auth/session.js";
 import type { Db } from "../db/client.js";
 import { verifications } from "../db/schema.js";
 import { codeEmail, type Mailer } from "../email/mailer.js";
@@ -24,26 +25,6 @@ export type AuthRouteOptions = {
 
 const TAG = "Akun";
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
-
-const email = z.string().trim().toLowerCase().pipe(z.email().max(254)).describe("Alamat email");
-const codeRequest = z.object({ email });
-const codeCheck = z.object({ email, code: z.string().regex(/^\d{6}$/).describe("Kode 6 digit dari email") });
-const googleSignIn = z.object({ idToken: z.string().min(20).max(4096).describe("ID token (credential) dari Google Identity Services") });
-
-const codeSent = z
-  .object({
-    resendAfterSeconds: z.number().int().describe("Kode baru untuk email ini bisa diminta setelah sekian detik"),
-    expiresInSeconds: z.number().int().describe("Masa berlaku kode"),
-  })
-  .describe("Kode terkirim");
-
-const signedIn = z
-  .object({
-    token: z.string().describe("Token sesi bertanda tangan. Disimpan server web di cookie HttpOnly, dikirim balik sebagai Bearer"),
-    expiresAt: z.iso.datetime().describe("Batas paling lama sesi (90 hari); sesi berakhir lebih cepat bila tidak dipakai 30 hari"),
-    user: userSchema,
-  })
-  .describe("Berhasil masuk");
 
 /** Kode email sudah terkirim; berapa lama sampai bisa minta lagi dalam detik, dibulatkan ke atas. */
 const seconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
