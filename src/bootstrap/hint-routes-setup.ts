@@ -1,7 +1,7 @@
 import type { Env } from "../config/env.js";
 import { googleHints } from "../hints/google.js";
 import { mapboxHints } from "../hints/mapbox.js";
-import { hintRoutes } from "../routes/hints.js";
+import { hintRoutes } from "../routes/hints-route.js";
 import type { App } from "./server-setup.js";
 
 /**
