@@ -1,8 +1,49 @@
-// Siklus hidup akun (ADR-0029): hapus akun atas permintaan dan pembersihan berkala. Lapisan service (ADR-0060).
+// Siklus hidup akun (ADR-0029): lengkapi dan ubah akun, hapus akun atas permintaan, dan pembersihan berkala. Lapisan
+// service (ADR-0060).
 import { and, eq, inArray, isNull, lt, ne, notExists, or, sql } from "drizzle-orm";
+import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../db/client.js";
 import { photoDeletions, photos, reports, sessions, users, verifications } from "../db/schema.js";
-import { INCOMPLETE_ACCOUNT_HOURS, SESSION_MAX_DAYS } from "./rules.js";
+import { accountDeletedEmail, type Mailer } from "../email/mailer.js";
+import { HttpError } from "../http/errors.js";
+import { needsCompletion, toUser } from "./auth-service.js";
+import { INCOMPLETE_ACCOUNT_HOURS, PRIVACY_POLICY_VERSION, SESSION_MAX_DAYS } from "./rules.js";
+
+async function updateUser(db: Db, id: string, values: Partial<typeof users.$inferInsert>, now: () => Date) {
+  const [row] = await db
+    .update(users)
+    .set({ ...values, updatedAt: now() })
+    .where(eq(users.id, id))
+    .returning();
+  return toUser({ ...row!, name: row!.displayName });
+}
+
+/** Lengkapi akun: nama tampilan dan persetujuan Kebijakan Privasi beserta waktu dan versinya (FR-11, FR-12). */
+export async function completeAccount(db: Db, userId: string, body: { displayName: string; privacyPolicyVersion: string }, now: () => Date) {
+  if (body.privacyPolicyVersion !== PRIVACY_POLICY_VERSION) {
+    throw new HttpError(409, "versi_kebijakan_berbeda", "Kebijakan Privasi baru saja diperbarui. Muat ulang halaman, baca versi terbaru, lalu setujui lagi.");
+  }
+  return updateUser(db, userId, { displayName: body.displayName, privacyConsentAt: now(), privacyPolicyVersion: PRIVACY_POLICY_VERSION }, now);
+}
+
+/** Ubah nama tampilan; email tidak bisa diubah di MVP (ADR-0029). Akun harus sudah dilengkapi. */
+export async function renameAccount(db: Db, user: Parameters<typeof needsCompletion>[0] & { id: string }, displayName: string, now: () => Date) {
+  if (needsCompletion(user)) throw new HttpError(403, "akun_belum_lengkap", "Lengkapi akun dulu sebelum mengubah nama.");
+  return updateUser(db, user.id, { displayName }, now);
+}
+
+/** Hapus akun, lalu kirim email konfirmasi ke alamat lama; galat pengiriman tidak membatalkan penghapusan (FR-13). */
+export async function closeAccount(db: Db, mailer: Mailer | undefined, userId: string, log: FastifyBaseLogger) {
+  const deleted = await deleteAccount(db, userId);
+  // Alamat email hanya ada di memori untuk email terakhir ini; di database sudah terhapus.
+  if (deleted && mailer) {
+    try {
+      await mailer(accountDeletedEmail(deleted.email));
+    } catch (error) {
+      log.warn({ err: error }, "email konfirmasi akun dihapus gagal dikirim");
+    }
+  }
+}
 
 /**
  * Menghapus akun beserta data pribadinya dalam satu transaksi (FR-13, ADR-0024):

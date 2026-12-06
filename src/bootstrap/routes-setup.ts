@@ -7,7 +7,7 @@ import { authRoutes } from "../routes/auth-route.js";
 import { districtRoutes } from "../routes/districts-route.js";
 import { healthRoutes } from "../routes/health.js";
 import { mapRoutes } from "../routes/map-route.js";
-import { meRoutes } from "../routes/me.js";
+import { accountRoutes } from "../routes/account-route.js";
 import { placeRoutes } from "../routes/places-route.js";
 import { reportRoutes } from "../routes/reports-route.js";
 import { verificationRoutes } from "../routes/verification-route.js";
@@ -27,7 +27,7 @@ export async function routesSetup(app: App, env: Env, c: Container) {
 
   const { auth, mailer, photoStore, reportEmail } = c;
   await app.register(authRoutes, { auth, mailer, googleEnabled: Boolean(env.GOOGLE_CLIENT_ID), now });
-  await app.register(meRoutes, { auth, mailer, now });
+  await app.register(accountRoutes, { auth, mailer, now });
   await app.register(adminRoutes, { auth, now });
   await app.register(reportRoutes, { auth, store: photoStore, now });
   await app.register(adminPlaceRoutes, { auth, photoBaseUrl: env.PHOTO_PUBLIC_URL, store: photoStore, now });

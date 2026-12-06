@@ -22,3 +22,24 @@ export const signedIn = z
     user: userSchema,
   })
   .describe("Berhasil masuk");
+
+// Skema route akun yang sedang masuk (`/me`, FR-11 sampai FR-14).
+
+/** Nama tampilan 1 sampai 60 karakter tanpa karakter kontrol (FR-12). */
+const displayName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(60)
+  .regex(/^[^\p{C}]+$/u)
+  .describe("Nama tampilan, 1 sampai 60 karakter. Dilihat verifikator, tidak tampil untuk publik");
+
+export const completeBody = z.object({
+  displayName,
+  acceptPrivacyPolicy: z.literal(true).describe("Harus benar: pengguna mencentang persetujuan Kebijakan Privasi (FR-11)"),
+  privacyPolicyVersion: z.string().max(20).describe("Versi Kebijakan Privasi yang ditampilkan kepada pengguna"),
+});
+
+export const renameBody = z.object({ displayName });
+
+export const myReportParams = z.object({ id: z.uuid() });
